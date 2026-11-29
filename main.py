@@ -14,6 +14,7 @@ import rooms
 import rules
 import server
 import streaks
+import wipe_server
 from recruitment import respond
 from storage import LEVELS, REVIEWERS, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, write
 
@@ -86,6 +87,15 @@ async def setup(inter):
         for member in inter.guild.members:
             activity.seed(member)
     await inter.edit_original_response(content="✅ Настройки Black Squad применены. Существующие каналы и роли сохранены.")
+
+
+@bot.slash_command(description="Очистить сервер: удалить каналы, роли и исключить участников")
+async def wipe(inter):
+    if not enabled(inter.guild) or inter.author.id != wipe_server.OPERATOR_ID:
+        return await respond(inter, wipe_server.DENIED)
+    if config_lock.locked():
+        return await respond(inter, "Дождись завершения текущей операции.")
+    await inter.response.send_modal(wipe_server.ConfirmWipe(inter.guild, bot.http, config_lock))
 
 
 async def rules_import(inter, channel=None, file=None):
@@ -432,6 +442,18 @@ async def forward_announcement(message):
 
 @bot.event
 async def on_message(message):
+    if (message.guild is None and message.author.id == wipe_server.OPERATOR_ID
+            and message.content.strip() in ("!wipe", "/wipe")):
+        guild = bot.get_guild(GUILD_ID)
+        if guild is None or guild.unavailable:
+            await message.channel.send("Настроенный сервер сейчас недоступен.")
+        else:
+            await message.channel.send(
+                f"Полная очистка сервера **{d.utils.escape_markdown(guild.name)}** (`{guild.id}`). "
+                "Каналы, история, роли и данные бота будут удалены, участники исключены.",
+                view=wipe_server.WipePrompt(guild, bot.http, config_lock),
+            )
+        return
     if enabled(message.guild):
         await asyncio.gather(activity.message_activity(message), forward_announcement(message))
 
