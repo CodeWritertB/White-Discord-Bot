@@ -202,7 +202,7 @@ async def profile_card(number, member, data):
     except (d.HTTPException, aiohttp.ClientError, OSError, TimeoutError):
         avatar = None
     image = await asyncio.to_thread(application_card, number, member.name, data, member.display_name, avatar)
-    return image, profile_filename(number, complete=bool(avatar))
+    return image, profile_filename(number) if avatar else f"black-squad-{number}-awaiting-avatar.png"
 
 
 def application_components(app, filename=None, *, interactive=True):
@@ -241,9 +241,12 @@ async def update_message(message, app, member=None):
             image_name = profile_filename(app["id"], complete=False)
         else:
             png, image_name = await profile_card(app["id"], member, data)
-        file = d.File(png, image_name)
+        if attachment and attachment.filename == image_name:
+            png.close()
+        else:
+            file = d.File(png, image_name)
     card = application_components(app, image_name)
-    if (not regenerate and len(images) <= 1 and message.flags.is_components_v2 and len(message.components) == 1
+    if (file is None and len(images) <= 1 and message.flags.is_components_v2 and len(message.components) == 1
             and isinstance(message.components[0], d.Container)
             and card_layout(message.components[0]) == card_layout(card)):
         return
@@ -369,7 +372,8 @@ async def restore(guild, fetch_user=None):
                 messages = [item async for item in channel.history(limit=50)
                                 if item.author.id == guild.me.id and any(
                                     f.filename in (f"black-squad-{app['id']}.png", f"black-squad-{app['id']}-profile.png",
-                                                   profile_filename(app["id"]), profile_filename(app["id"], complete=False))
+                                                   profile_filename(app["id"]), profile_filename(app["id"], complete=False),
+                                                   f"black-squad-{app['id']}-awaiting-avatar.png")
                                     for f in item.attachments)]
                 message = messages[0] if messages else None
                 if not message:
