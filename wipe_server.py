@@ -115,5 +115,5 @@ async def wipe(guild, me, members, roles, channels, http, invoking_channel):
         f"Участники — {member_result}, выше бота или на его уровне — {len(members) - len(kickable)}.\n"
         f"Роли — {role_result}, выше бота или на его уровне — {len(roles) - len(deletable)}.\n"
         f"Каналы — {channel_result}.\n"
-        "Данные Black Bot для этого сервера очищены."
+        "Данные White Bot для этого сервера очищены."
     )

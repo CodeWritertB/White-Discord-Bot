@@ -6,8 +6,8 @@ import rules
 
 from storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS, ROLES, VERIFIED, channel_name, db, get_config, has, lookup, role_name, save
 
-REASON = "Black Bot · Black Squad"
-STYLE_VERSION = 18
+REASON = "White Bot · White"
+STYLE_VERSION = 19
 REQUIRED = (
     "manage_roles", "manage_channels", "manage_nicknames", "change_nickname", "kick_members",
     "view_audit_log", "move_members", "connect", "speak", "view_channel", "send_messages",
@@ -43,7 +43,7 @@ async def order_roles(guild, configured):
     current = sorted(ranked, reverse=True)
     if current == ranked:
         return
-    # Use the existing positions of Black Squad roles, leaving unrelated roles outside the edit.
+    # Use the existing positions of White roles, leaving unrelated roles outside the edit.
     slots = [role.position for role in current]
     if len(set(slots)) != len(slots):
         ids = {role.id for role in ranked}
@@ -73,17 +73,17 @@ def can_configure(member):
 
 PANEL_EMOJI = {"verify": "🔑", "apply": "📝", "tools:stats": "📊", "tools:promote": "⬆️", "tools:admin": "🛠️"}
 PANELS = {
-    "adminLogs": ("**🛠️ Управление Black Squad**\nНастройки каналов, аудит и импорт правил.", "tools:admin", "Открыть управление"),
-    "chat": ("**📊 Статистика Black Squad**\nУровень, XP, голосовая серия и рейтинг клана.", "tools:stats", "Статистика"),
-    "reviews": ("**📨 Набор Black Squad**\nЗаявки рассматриваются кнопками под карточками.", "tools:promote", "Перевести пробника"),
-    "verify": ("**🔐 Верификация Black Squad**\nНажми кнопку и введи **Ник | Имя**, например **CodeWriterB | Борис**.", "verify", "Изменить никнейм"),
-    "rules": ("**📜 Правила Black Squad**\n1. Уважай участников. Без травли, угроз и дискриминации.\n"
+    "adminLogs": ("**🛠️ Управление White**\nНастройки каналов, аудит и импорт правил.", "tools:admin", "Открыть управление"),
+    "chat": ("**📊 Статистика White**\nУровень, XP, голосовая серия и рейтинг клана.", "tools:stats", "Статистика"),
+    "reviews": ("**📨 Набор White**\nЗаявки рассматриваются кнопками под карточками.", "tools:promote", "Перевести пробника"),
+    "verify": ("**🔐 Верификация White**\nНажми кнопку и введи **Ник | Имя**, например **CodeWriterB | Борис**.", "verify", "Изменить никнейм"),
+    "rules": ("**📜 Правила White**\n1. Уважай участников. Без травли, угроз и дискриминации.\n"
               "2. Без спама, мошенничества, читов и публикации чужих данных.\n"
               "3. Соблюдай договорённости отряда. Споры решай через штаб.\n"
               "4. Через 30 дней без сообщений и голосовой активности бот исключает участников клана.", None, None),
-    "info": ("**🖤 BLACK SQUAD · ROB RUN**\nКлан для ПВП, рейдов и ПВЕ-фарма. Штаб координирует бои "
+    "info": ("**🤍 WHITE · ROB RUN**\nКлан для ПВП, рейдов и ПВЕ-фарма. Штаб координирует бои "
              "за бизнес-территории и развитие в течение вайпа. Новички начинают с испытательного срока.", None, None),
-    "apply": ("**📝 Вступить в BLACK SQUAD**\nЗаполни заявку в два шага и дождись приглашения в один из войсов для собеседования.", "apply", "Заполнить заявку"),
+    "apply": ("**📝 Вступить в WHITE**\nЗаполни заявку в два шага и дождись приглашения в один из войсов для собеседования.", "apply", "Заполнить заявку"),
 }
 
 
@@ -231,15 +231,22 @@ async def install(guild):
         raise ValueError("Не хватает прав: " + ", ".join(missing))
     config = get_config(guild)
     configured = {}
+    if guild.name.casefold() in ("black squad", "black squad - rob run", "black squad · rob run"):
+        if guild.me.guild_permissions.manage_guild:
+            await guild.edit(name="WHITE - ROB RUN", reason=REASON)
+        else:
+            logging.warning("Для переименования сервера в WHITE - ROB RUN нужно право «Управлять сервером».")
     for key, original_name in ROLES.items():
         name = role_name(key)
         color = d.Color(ROLE_COLORS[key])
         separated = key != "clan_ping"
-        role = lookup(guild, key, "roles", config) or next((item for item in guild.roles if item.name in (name, original_name) and not item.managed), None)
+        names = (name, original_name, name.replace("🤍", "🖤", 1))
+        role = lookup(guild, key, "roles", config) or next(
+            (item for item in guild.roles if item.name in names and not item.managed), None)
         if role is None:
             role = await guild.create_role(name=name, color=color, hoist=separated, reason=REASON)
         if not role.is_assignable():
-            raise ValueError(f"Подними управляемую роль Black Bot выше «{name}».")
+            raise ValueError(f"Подними управляемую роль White Bot выше «{name}».")
         changes = {}
         if role.name != name:
             changes["name"] = name
@@ -272,13 +279,14 @@ async def install(guild):
         await guild.me.add_roles(label, reason=REASON)
     config["botRole"] = str(label.id)
     save(guild, config)
-    if guild.me.nick != "Black Bot":
-        await guild.me.edit(nick="Black Bot", reason=REASON)
+    if guild.me.nick != "White Bot":
+        await guild.me.edit(nick="White Bot", reason=REASON)
     categories = {}
     for key, name in CATEGORIES.items():
         category = lookup(guild, key, "categories", config)
         if category is None:
-            names = (name, name.split(" ", 1)[1])
+            legacy = name.replace("WHITE", "BLACK SQUAD", 1).replace("🤍", "🖤", 1)
+            names = (name, name.split(" ", 1)[1], legacy, legacy.split(" ", 1)[1])
             matches = [item for item in guild.categories if item.name in names
                        and str(item.id) not in config["categories"].values()]
             if len(matches) == 1:
@@ -304,8 +312,10 @@ async def install(guild):
         parent = categories[category]
         if channel is None:
             expected = d.VoiceChannel if voice else d.TextChannel
+            names = (name, original_name, name.replace("🤍", "🖤", 1), name.replace("Штаб White", "Штаб Black Squad"),
+                     original_name.replace("Штаб White", "Штаб Black Squad"))
             matches = [item for item in parent.channels
-                       if isinstance(item, expected) and item.name in (name, original_name)
+                       if isinstance(item, expected) and item.name in names
                        and str(item.id) not in config["channels"].values()]
             if len(matches) == 1:
                 channel = matches[0]

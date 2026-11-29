@@ -66,7 +66,7 @@ async def sync_member(member, today, active):
     if updated == shown or member.id == member.guild.owner_id:
         return
     try:
-        await member.edit(nick=updated, reason="Голосовая серия Black Squad")
+        await member.edit(nick=updated, reason="Голосовая серия White")
     except d.HTTPException:
         logging.warning("Не удалось изменить ник для голосовой серии участника %s", member.id)
     else:

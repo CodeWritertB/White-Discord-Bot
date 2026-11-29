@@ -7,7 +7,7 @@ from storage import CHANNELS, CHANNEL_EMOJI, get_config, lookup
 # Adapted from Hunter Bot's status embed and per-setting channel selector.
 def status_embed(guild):
     config = get_config(guild)
-    embed = d.Embed(title="🛠️ Панель управления Black Squad", color=0xa98658)
+    embed = d.Embed(title="🛠️ Панель управления White", color=0xa98658)
     for key, (label, *_) in CHANNELS.items():
         channel = lookup(guild, key, "channels", config)
         value = channel.mention if channel else "Канал удалён" if key in config["channels"] else "Не назначен"

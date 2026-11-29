@@ -197,7 +197,7 @@ async def inactive(guild, enforce=False):
             if (not enrolled(actual) or actual.guild_permissions.administrator or has(actual, ("boss",))
                     or now - get_activity(actual)["last"] < 30 * DAY or voice_eligible(member, member.voice)):
                 continue
-            await actual.kick(reason="Black Squad · 30 дней без активности")
+            await actual.kick(reason="White · 30 дней без активности")
         except d.NotFound:
             continue
         except d.HTTPException as error:

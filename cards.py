@@ -27,7 +27,7 @@ def application_card(number, username, data, display_name=None, avatar_bytes=Non
     image = Image.new("RGB", (920, 240 + sum(78 + 32 * len(lines) for _, _, lines in rows)), "#111318")
     draw = ImageDraw.Draw(image)
     draw.rectangle((48, 42, 100, 46), fill="#c4a675")
-    draw.text((48, 57), "BLACK SQUAD", font=title, fill="#dfbd84")
+    draw.text((48, 57), "WHITE", font=title, fill="#dfbd84")
     draw.text((48, 113), f"Заявка №{number}", font=label_font, fill="#c7cbd2")
     y = 220
     draw.rounded_rectangle((48, 150, 872, 202), 12, fill="#1b1e25")

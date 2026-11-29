@@ -57,7 +57,7 @@ def roles_after(member, remove, add, config):
     for key in add:
         role = lookup(member.guild, key, "roles", config)
         if not role or not role.is_assignable():
-            raise ValueError(f"Роль {key} отсутствует или выше Black Bot.")
+            raise ValueError(f"Роль {key} отсутствует или выше White Bot.")
         roles[role.id] = role
     return list(roles.values())
 
@@ -96,7 +96,7 @@ async def onboarding(inter, action):
     first_fields = ("name", "age", "nick", "hours", "activity")
     final_fields = ("previous", "expectations")
     if action in ("apply", "apply-edit"):
-        return await inter.response.send_modal(title="📝 Заявка в Black Squad · 1 из 2", custom_id="bs:apply-part1",
+        return await inter.response.send_modal(title="📝 Заявка в White · 1 из 2", custom_id="bs:apply-part1",
                                                components=[form_input(k, previous_data) for k in first_fields])
     if action == "apply-part1":
         if not all(field in inter.text_values for field in first_fields):
@@ -127,7 +127,7 @@ async def onboarding(inter, action):
             d.SelectOption(label=label, value=code, emoji=emoji, default=code in previous_data.get("specialtyKeys", []))
             for label, code, emoji in [("PvP", "pvp", "⚔️"), ("PvE", "pve", "🌾")]
         ])
-        return await inter.response.send_modal(title="📝 Заявка в Black Squad · 2 из 2", custom_id="bs:apply-submit",
+        return await inter.response.send_modal(title="📝 Заявка в White · 2 из 2", custom_id="bs:apply-submit",
                                                components=[d.ui.Label("🎯 Специализация", selection),
                                                            *[form_input(k, previous_data) for k in final_fields]])
     if action != "apply-submit":
@@ -175,7 +175,7 @@ async def onboarding(inter, action):
 
 
 async def notify_reviewers(guild, candidate, number, message, config):
-    text = (f"📨 **Новая заявка в Black Squad №{number}**\n"
+    text = (f"📨 **Новая заявка в White №{number}**\n"
             f"Кандидат: {d.utils.escape_markdown(candidate.display_name)}\n"
             f"[Открыть заявку в Discord]({message.jump_url})")
 
@@ -193,7 +193,11 @@ async def notify_reviewers(guild, candidate, number, message, config):
 
 
 def profile_filename(number, *, complete=True):
-    return f"black-squad-{number}-discord.png" if complete else f"black-squad-{number}-pending.png"
+    return f"white-{number}-discord.png" if complete else f"white-{number}-pending.png"
+
+
+def awaiting_avatar_filename(number):
+    return f"white-{number}-awaiting-avatar.png"
 
 
 async def profile_card(number, member, data):
@@ -202,7 +206,7 @@ async def profile_card(number, member, data):
     except (d.HTTPException, aiohttp.ClientError, OSError, TimeoutError):
         avatar = None
     image = await asyncio.to_thread(application_card, number, member.name, data, member.display_name, avatar)
-    return image, profile_filename(number) if avatar else f"black-squad-{number}-awaiting-avatar.png"
+    return image, profile_filename(number) if avatar else awaiting_avatar_filename(number)
 
 
 def application_components(app, filename=None, *, interactive=True):
@@ -231,7 +235,8 @@ async def update_message(message, app, member=None):
     attachment = next((item for item in images if item.filename == filename), images[0] if images else None)
     keep = [item for item in message.attachments if item not in images]
 
-    regenerate = attachment is None or (member is not None and attachment.filename != filename)
+    regenerate = (attachment is None or attachment.filename.startswith("black-squad-")
+                  or (member is not None and attachment.filename != filename))
     file = None
     image_name = attachment.filename if attachment else None
     if regenerate:
@@ -273,7 +278,7 @@ async def invite_to_interview(inter, app, config, key):
         return await inter.edit_original_response(content="У кандидата нет доступа к «Собеседованию».")
     url = f"https://discord.com/channels/{guild.id}/{channel.id}"
     try:
-        await candidate.send(f"🎙️ Black Squad ждёт тебя на собеседовании по заявке №{app['id']}.\n"
+        await candidate.send(f"🎙️ White ждёт тебя на собеседовании по заявке №{app['id']}.\n"
                              f"[Зайти в {channel.name}]({url})",
                              allowed_mentions=d.AllowedMentions.none())
     except d.Forbidden:
@@ -343,7 +348,7 @@ async def review(inter, action, number):
                 write("INSERT INTO activity(guild,user,last) VALUES (?,?,?) ON CONFLICT(guild,user) DO UPDATE SET last=excluded.last",
                       str(guild.id), str(candidate.id), int(time.time() * 1000))
             if not accepting and candidate:
-                await candidate.kick(reason=f"Отклонена заявка Black Squad №{number}")
+                await candidate.kick(reason=f"Отклонена заявка White №{number}")
             result = ("accepted" if candidate else "left") if accepting else "rejected"
             write("UPDATE applications SET status=? WHERE id=?", result, number)
             await log(guild, "Решение по заявке", controls(find(guild, number))[0], True)
@@ -369,12 +374,13 @@ async def restore(guild, fetch_user=None):
             continue
         try:
             if app["status"] == "publishing":
+                number = app["id"]
+                filenames = {profile_filename(number), profile_filename(number, complete=False),
+                             awaiting_avatar_filename(number), f"black-squad-{number}.png"}
+                filenames.update(f"black-squad-{number}-{suffix}.png"
+                                 for suffix in ("profile", "discord", "pending", "awaiting-avatar"))
                 messages = [item async for item in channel.history(limit=50)
-                                if item.author.id == guild.me.id and any(
-                                    f.filename in (f"black-squad-{app['id']}.png", f"black-squad-{app['id']}-profile.png",
-                                                   profile_filename(app["id"]), profile_filename(app["id"], complete=False),
-                                                   f"black-squad-{app['id']}-awaiting-avatar.png")
-                                    for f in item.attachments)]
+                            if item.author.id == guild.me.id and any(f.filename in filenames for f in item.attachments)]
                 message = messages[0] if messages else None
                 if not message:
                     write("DELETE FROM applications WHERE id=? AND status='publishing'", app["id"])

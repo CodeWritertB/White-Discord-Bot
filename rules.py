@@ -83,8 +83,8 @@ async def publish(guild, config, channel):
     config["panels"]["rules_pages"] = tracked
     texts = config.get("rules_text", [])
     for index, text in enumerate(texts):
-        embed = d.Embed(title="📜 Правила Black Squad" if index == 0 else "📜 Правила · продолжение",
-                        description=text, color=0xa98658)
+        embed = d.Embed(title="📜 Правила White" if index == 0 else "📜 Правила · продолжение",
+                        description=text.replace("BLACK SQUAD", "WHITE").replace("Black Squad", "White"), color=0xa98658)
         message = None
         if index < len(ids):
             try:

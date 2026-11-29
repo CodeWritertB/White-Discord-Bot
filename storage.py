@@ -45,7 +45,7 @@ db.executescript("""
       PRIMARY KEY(guild,owner)
     );
 """)
-# Existing Black Bot databases only have the owner and lock state.
+# Older room tables only have the owner and lock state.
 room_columns = {row["name"] for row in db.execute("PRAGMA table_info(rooms)")}
 with db:
     if "panel" not in room_columns:
@@ -85,8 +85,8 @@ HIGH_STAFF = ("boss", "deputy", *POSTS)
 REVIEWERS = (*HIGH_STAFF, "recruiter")
 CLAN = ("trial", "member", *REVIEWERS)
 VERIFIED = ("guest", *CLAN)
-CATEGORIES = dict(gate="🔐 ВХОД", entry="📋 BLACK SQUAD · НАБОР", squad="🖤 BLACK SQUAD · КЛАН",
-                  staff="🛡️ BLACK SQUAD · ШТАБ")
+CATEGORIES = dict(gate="🔐 ВХОД", entry="📋 WHITE · НАБОР", squad="🤍 WHITE · КЛАН",
+                  staff="🛡️ WHITE · ШТАБ")
 CHANNELS = {
     "verify": ("верификация", "gate", False, ("unverified",), False),
     "rules": ("правила", "entry", False, VERIFIED, False),
@@ -97,7 +97,7 @@ CHANNELS = {
     "chat": ("общий", "squad", False, CLAN, True),
     "videos": ("видосы", "squad", False, CLAN, True),
     "announcements": ("объявления", "squad", False, CLAN, False),
-    "voice": ("Штаб Black Squad", "squad", True, CLAN, True),
+    "voice": ("Штаб White", "squad", True, CLAN, True),
     "lobby": ("Создать комнату", "squad", True, CLAN, True),
     "reviews": ("заявки", "staff", False, REVIEWERS, False),
     "adminChat": ("админ-чат", "staff", False, ("boss", "deputy", "coder"), True),
@@ -105,12 +105,12 @@ CHANNELS = {
     "logs": ("логи-сервера", "staff", False, ("boss", "deputy", "coder"), False),
     "adminLogs": ("админ-логи", "staff", False, ("boss", "deputy", "coder"), False),
 }
-CHANNEL_EMOJI = dict(verify="🔑", rules="📜", info="🖤", apply="📝", interview="🎙️",
+CHANNEL_EMOJI = dict(verify="🔑", rules="📜", info="🤍", apply="📝", interview="🎙️",
                      interview2="🎙️", interview3="🎙️", interview4="🎙️", chat="💬", videos="🎬", adminChat="🔒", highVoice="🎙️", announcements="📢", voice="🎧", lobby="➕",
                      reviews="📨", logs="📋", adminLogs="🛠️")
 ROLE_EMOJI = dict(boss="👑", deputy="🛡️", coder="💻", smuggler="📦", business="💼",
                   accountant="📊", raider="💥", recruiter="📣", pvp="⚔️", pve="🌾",
-                  member="🖤", trial="⏳", guest="👤", unverified="🔒", clan_ping="📣")
+                  member="🤍", trial="⏳", guest="👤", unverified="🔒", clan_ping="📣")
 
 
 ROLE_COLORS = dict(
@@ -138,7 +138,7 @@ FIELDS = {
     "activity": ("Время игровой активности в сутки", 100, "🕒"),
     "specialty": ("Специализация", 20, "🎯"),
     "previous": ("Предыдущие кланы", 300, "📂"),
-    "expectations": ("Какие ожидания от BLACK SQUAD", 600, "❓"),
+    "expectations": ("Какие ожидания от WHITE", 600, "❓"),
 }
 STAR_HOURS = (10, 20, 50, 100, 200)
 VOICE_XP_PER_MINUTE = 2

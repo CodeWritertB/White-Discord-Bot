@@ -32,7 +32,7 @@ class StartupConfigurationError(Exception):
     pass
 
 
-class BlackBot(commands.InteractionBot):
+class WhiteBot(commands.InteractionBot):
     async def login(self, token):
         await super().login(token)
         app = await self.application_info()
@@ -50,7 +50,7 @@ sync_flags = commands.CommandSyncFlags.default()
 sync_flags.sync_global_commands = False
 sync_flags.sync_commands_debug = True
 sync_flags.allow_command_deletion = True
-bot = BlackBot(
+bot = WhiteBot(
     command_sync_flags=sync_flags,
     intents=d.Intents(guilds=True, members=True, messages=True, message_content=True, voice_states=True, moderation=True),
     test_guilds=[GUILD_ID] if GUILD_ID else None, allowed_mentions=d.AllowedMentions.none(),
@@ -74,7 +74,7 @@ async def report(inter, heading, lines, name):
     await inter.edit_original_response(content=heading, file=d.File(io.BytesIO(content.encode()), f"{name}.txt"))
 
 
-@bot.slash_command(description="Применить настройки Black Squad к существующим каналам и ролям", default_member_permissions=SERVER_MANAGER)
+@bot.slash_command(description="Применить настройки White к существующим каналам и ролям", default_member_permissions=SERVER_MANAGER)
 async def setup(inter):
     if not enabled(inter.guild) or not server.can_configure(inter.author):
         return await respond(inter, "Команда доступна администратору или Кодеру.")
@@ -86,7 +86,7 @@ async def setup(inter):
         await server.install(inter.guild)
         for member in inter.guild.members:
             activity.seed(member)
-    await inter.edit_original_response(content="✅ Настройки Black Squad применены. Существующие каналы и роли сохранены.")
+    await inter.edit_original_response(content="✅ Настройки White применены. Существующие каналы и роли сохранены.")
 
 
 @bot.slash_command(description="Очистить сервер: удалить каналы, роли и исключить участников")
@@ -125,7 +125,7 @@ async def rules_import(inter, channel=None, file=None):
     await inter.edit_original_response(content=f"📜 Правила сохранены. Страниц: {len(config['rules_text'])}.")
 
 
-@bot.slash_command(description="Назначить каналы Black Squad через кнопки", default_member_permissions=SERVER_MANAGER)
+@bot.slash_command(description="Назначить каналы White через кнопки", default_member_permissions=SERVER_MANAGER)
 async def admin(inter):
     await open_admin(inter)
 
@@ -141,12 +141,12 @@ async def server_audit(inter):
     if not enabled(inter.guild) or not server.can_configure(inter.author):
         return await respond(inter, "Команда доступна администратору или Кодеру.")
     await inter.response.defer(ephemeral=True)
-    await report(inter, "Аудит Black Squad", await server.audit(inter.guild), "server_audit")
+    await report(inter, "Аудит White", await server.audit(inter.guild), "server_audit")
 
 
 async def inactive(inter):
     if not enabled(inter.guild) or not inter.author.guild_permissions.administrator:
-        return await respond(inter, "Команда доступна администрации Black Squad.")
+        return await respond(inter, "Команда доступна администрации White.")
     await inter.response.defer(ephemeral=True)
     candidates = await activity.inactive(inter.guild)
     await report(inter, "Неактив 30 дней", [f"{m.mention} · {m.id}" for m in candidates], "inactive")
@@ -155,7 +155,7 @@ async def inactive(inter):
 async def can_read_stats(inter):
     if enabled(inter.guild) and (inter.author.guild_permissions.administrator or activity.enrolled(inter.author)):
         return True
-    await respond(inter, "Статистика доступна участникам Black Squad.")
+    await respond(inter, "Статистика доступна участникам White.")
     return False
 
 
@@ -291,7 +291,7 @@ async def tools_action(inter, action):
     if not await can_read_stats(inter):
         return
     if action == "stats":
-        return await respond(inter, "📊 Статистика Black Squad", buttons=[
+        return await respond(inter, "📊 Статистика White", buttons=[
             server.button("tools:rank", "Мой уровень", emoji="⭐"),
             server.button("tools:streak", "Моя серия", emoji="🔥"),
             server.button("tools:activity", "Моя активность", emoji="📈"),
@@ -579,11 +579,11 @@ async def check_inactive():
 async def on_ready():
     global last_room_presence
     last_room_presence = None
-    logging.info("Black Bot подключён как %s", bot.user)
+    logging.info("White Bot подключён как %s", bot.user)
     guild = bot.get_guild(GUILD_ID)
     if guild is None:
         joined = ", ".join(f"{item.name} (ID {item.id})" for item in bot.guilds) or "нет серверов"
-        logging.error("Сервер DISCORD_GUILD_ID=%s недоступен. Black Bot подключён к серверам: %s. "
+        logging.error("Сервер DISCORD_GUILD_ID=%s недоступен. White Bot подключён к серверам: %s. "
                       "Сверь ID сервера и приглашение бота.", GUILD_ID, joined)
     else:
         logging.info("Сервер для слэш-команд: %s (ID %s)", guild.name, guild.id)
@@ -595,7 +595,7 @@ async def on_ready():
                     await rules.capture_legacy(guild)
                     await server.install(guild)
                 except (d.HTTPException, ValueError):
-                    logging.exception("Не удалось обновить оформление Black Squad")
+                    logging.exception("Не удалось обновить оформление White")
         if not config_lock.locked():
             async with config_lock:
                 try:
