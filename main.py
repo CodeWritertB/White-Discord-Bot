@@ -83,10 +83,13 @@ async def setup(inter):
     await inter.response.defer(ephemeral=True)
     async with config_lock:
         await rules.capture_legacy(inter.guild)
-        await server.install(inter.guild)
+        roles_ordered = await server.install(inter.guild)
         for member in inter.guild.members:
             activity.seed(member)
-    await inter.edit_original_response(content="✅ Настройки White применены. Существующие каналы и роли сохранены.")
+    message = "✅ Настройки White применены. Существующие каналы и роли сохранены."
+    if not roles_ordered:
+        message += f"\n⚠️ {server.ROLE_ORDER_WARNING}"
+    await inter.edit_original_response(content=message)
 
 
 @bot.slash_command(description="Очистить сервер: удалить каналы, роли и исключить участников")

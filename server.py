@@ -8,6 +8,10 @@ from storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS, 
 
 REASON = "White Bot · White"
 STYLE_VERSION = 19
+ROLE_ORDER_WARNING = (
+    "Discord не разрешил выставить порядок ролей. Подними управляемую роль White Bot "
+    "выше всех ролей клана в настройках сервера и повтори /setup."
+)
 REQUIRED = (
     "manage_roles", "manage_channels", "manage_nicknames", "change_nickname", "kick_members",
     "view_audit_log", "move_members", "connect", "speak", "view_channel", "send_messages",
@@ -42,13 +46,24 @@ async def order_roles(guild, configured):
     ranked = [by_id[configured[key].id] for key in ROLE_ORDER]
     current = sorted(ranked, reverse=True)
     if current == ranked:
-        return
+        return True
     # Use the existing positions of White roles, leaving unrelated roles outside the edit.
     slots = [role.position for role in current]
     if len(set(slots)) != len(slots):
         ids = {role.id for role in ranked}
         slots = [i for i, role in reversed(list(enumerate(all_roles))) if role.id in ids]
-    await guild.edit_role_positions(positions={role: slot for role, slot in zip(ranked, slots)}, reason=REASON)
+    bot_role = by_id[guild.me.top_role.id]
+    if any(role >= bot_role for role in ranked) or any(slot >= bot_role.position for slot in slots):
+        logging.warning("%s Сервер %s.", ROLE_ORDER_WARNING, guild.id)
+        return False
+    try:
+        await guild.edit_role_positions(positions=dict(zip(ranked, slots)), reason=REASON)
+    except d.HTTPException as error:
+        if error.code != 50013:
+            raise
+        logging.warning("%s Сервер %s. Ответ Discord: %s", ROLE_ORDER_WARNING, guild.id, error)
+        return False
+    return True
 
 
 async def sync_clan_ping(member, config=None, role=None):
@@ -266,7 +281,7 @@ async def install(guild):
         configured[key] = role
         config["roles"][key] = str(role.id)
         save(guild, config)
-    await order_roles(guild, configured)
+    roles_ordered = await order_roles(guild, configured)
     label = guild.get_role(int(config.get("botRole") or 0))
     if label is None:
         label = next((r for r in guild.roles if r.name in ("Бот", "🤖 ┃ Бот") and not r.managed and not r.permissions.value), None)
@@ -353,6 +368,7 @@ async def install(guild):
     config["style_version"] = STYLE_VERSION
     save(guild, config)
     await enable_voice_activation(guild)
+    return roles_ordered
 
 
 async def assign(guild, key, channel):
