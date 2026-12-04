@@ -54,23 +54,39 @@ def application_card(number, username, data, display_name=None, avatar_bytes=Non
     regular = ImageFont.truetype(str(FONT), 23)
     label_font = ImageFont.truetype(str(FONT), 20)
     title = ImageFont.truetype(str(FONT), 38)
+    margin, gap, tile = 42, 16, 268
+    width = 2 * margin + 3 * tile + 2 * gap
     rows = []
-    for key, (label, _, emoji) in FIELDS.items():
+
+    def wrap(value, font, max_width):
         lines, line = [], ""
-        for char in " ".join((data.get(key) or "—").split()):
-            if regular.getlength(line + char) > 780:
-                lines.append(line.rstrip())
-                line = ""
-            line += char
-        lines.append(line.rstrip())
-        rows.append((label, emoji, lines))
-    image = Image.new("RGB", (920, 240 + sum(78 + 32 * len(lines) for _, _, lines in rows)), "#111318")
+        for word in value.split():
+            candidate = f"{line} {word}" if line else word
+            if line and font.getlength(candidate) > max_width:
+                lines.append(line)
+                candidate = word
+            line = ""
+            for char in candidate:
+                if font.getlength(line + char) > max_width:
+                    lines.append(line.rstrip())
+                    line = ""
+                line += char
+        return [*lines, line]
+
+    for index, (key, (label, _, emoji)) in enumerate(FIELDS.items()):
+        tile_width = tile if index < 6 else width - 2 * margin
+        labels = wrap(label, label_font, tile_width - 44)
+        values = wrap(data.get(key) or "—", regular, tile_width - 44)
+        rows.append((emoji, labels, values, tile_width))
+    heights = [max(tile, *(116 + 26 * len(labels) + 32 * len(values)
+                          for _, labels, values, _ in rows[start:start + 3])) for start in (0, 3)]
+    heights.extend(112 + 26 * len(labels) + 32 * len(values) for _, labels, values, _ in rows[6:])
+    image = Image.new("RGB", (width, 228 + sum(heights) + 3 * gap + margin), "#111318")
     draw = ImageDraw.Draw(image)
-    draw.rectangle((48, 42, 100, 46), fill="#c4a675")
-    draw.text((48, 57), "WHITE", font=title, fill="#dfbd84")
-    draw.text((48, 113), f"Заявка №{number}", font=label_font, fill="#c7cbd2")
-    y = 220
-    draw.rounded_rectangle((48, 150, 872, 202), 12, fill="#1b1e25")
+    draw.rounded_rectangle((48, 42, 100, 47), radius=2, fill="#c4a675")
+    draw.text((48, 57), "WHITE", font=title, fill="#f2f3f6")
+    draw.text((width - 48, 76), f"Заявка №{number}", font=label_font, fill="#dfbd84", anchor="rm")
+    draw.rounded_rectangle((42, 140, width - 42, 207), 22, fill="#1b1e25", outline="#30343d", width=2)
     draw.ellipse((58, 155, 99, 196), fill="#454a58")
     if avatar_bytes:
         try:
@@ -91,17 +107,23 @@ def application_card(number, username, data, display_name=None, avatar_bytes=Non
         draw.text((x, 173), token, font=face, fill="#f2f3f6", anchor="ls")
         x += face.getlength(token)
     draw.text((110, 177), "@" + username if username else "Логин недоступен", font=label_font, fill="#c7cbd2")
-    for index, (label, emoji, lines) in enumerate(rows, 1):
-        height = 78 + len(lines) * 32
-        draw.rectangle((48, y, 872, y + height - 14), fill="#1b1e25")
-        asset = ASSETS / "application-emoji" / f"{ord(emoji):x}.png"
-        with Image.open(asset) as icon:
-            badge = icon.convert("RGBA").resize((26, 26), Image.Resampling.LANCZOS)
-            image.paste(badge, (68, y + 10), badge)
-        draw.text((105, y + 10), f"{index:02}   {label}", font=label_font, fill="#dfbd84")
-        for index_line, line in enumerate(lines):
-            draw.text((68, y + 44 + index_line * 32), line, font=regular, fill="#f2f3f6")
-        y += height
+    y = 228
+    for group, height in zip((rows[:3], rows[3:6], rows[6:7], rows[7:]), heights):
+        for col, (emoji, labels, values, tile_width) in enumerate(group):
+            x = margin + col * (tile + gap)
+            draw.rounded_rectangle((x, y, x + tile_width, y + height), radius=24,
+                                   fill="#1b1e25", outline="#30343d", width=2)
+            draw.rounded_rectangle((x + 22, y + 22, x + 76, y + 76), radius=15, fill="#292720")
+            asset = ASSETS / "application-emoji" / f"{ord(emoji):x}.png"
+            with Image.open(asset) as icon:
+                badge = icon.convert("RGBA").resize((30, 30), Image.Resampling.LANCZOS)
+                image.paste(badge, (x + 34, y + 34), badge)
+            for line_index, line in enumerate(labels):
+                draw.text((x + 22, y + 92 + line_index * 26), line, font=label_font, fill="#dfbd84")
+            value_y = y + 104 + len(labels) * 26
+            for line_index, line in enumerate(values):
+                draw.text((x + 22, value_y + line_index * 32), line, font=regular, fill="#f2f3f6")
+        y += height + gap
     result = BytesIO()
     image.save(result, format="PNG")
     result.seek(0)
