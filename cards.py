@@ -82,9 +82,14 @@ def application_card(number, username, data, display_name=None, avatar_bytes=Non
         except (OSError, ValueError):
             pass
     profile = display_name or username
-    while regular.getlength(profile) > 730:
-        profile = profile[:-1]
-    draw.text((110, 151), profile, font=regular, fill="#f2f3f6")
+    emoji_font = ImageFont.truetype(str(ASSETS / "NotoEmoji.ttf"), 23)
+    x = 110
+    for token in re.split(f"({EMOJI.pattern})", profile):
+        face = emoji_font if EMOJI.fullmatch(token) else regular
+        while token and x + face.getlength(token) > 840:
+            token = token[:-1] if face is regular else ""
+        draw.text((x, 173), token, font=face, fill="#f2f3f6", anchor="ls")
+        x += face.getlength(token)
     draw.text((110, 177), "@" + username if username else "Логин недоступен", font=label_font, fill="#c7cbd2")
     for index, (label, emoji, lines) in enumerate(rows, 1):
         height = 78 + len(lines) * 32
