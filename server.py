@@ -7,7 +7,7 @@ import rules
 from storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS, ROLES, VERIFIED, channel_name, db, get_config, has, lookup, role_name, save
 
 REASON = "White Bot · White"
-STYLE_VERSION = 22
+STYLE_VERSION = 23
 ROLE_ORDER_WARNING = (
     "Discord не разрешил выставить порядок ролей. Подними управляемую роль White Bot "
     "выше всех ролей клана в настройках сервера и повтори /setup."
@@ -83,7 +83,8 @@ PANEL_EMOJI["tools:resources"] = "📦"
 PANEL_EMOJI["tools:move-hq"] = "🎧"
 PANELS = {
     "resources": ("**📦 Учёт ресурсов**", "tools:resources", "Остатки и записи"),
-    "voice": ("**🎧 Сбор в штабе White**", "tools:move-hq", "Собрать текущий войс в штабе"),
+    "voice": ("**🎧 Сбор в штабе White**\nПодключись к штабу и собери участников из временных комнат.",
+              "tools:move-hq", "Собрать временные комнаты"),
     "adminLogs": ("**🛠️ Управление White**\nНастройки каналов, аудит и импорт правил.", "tools:admin", "Открыть управление"),
     "chat": ("**📊 Статистика White**\nУровень, XP, голосовая серия и рейтинг клана.", "tools:stats", "Статистика"),
     "reviews": ("**📨 Набор White**\nЗаявки рассматриваются кнопками под карточками.", "tools:promote", "Перевести пробника"),

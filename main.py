@@ -237,12 +237,23 @@ async def staff_tools(inter, action):
     if action == "move-hq":
         target = lookup(guild, "voice", "channels")
         source = inter.author.voice.channel if inter.author.voice else None
-        if not isinstance(target, d.VoiceChannel) or source is None or source == target:
-            return await respond(inter, "Подключись к войсу, из которого нужно перенести людей в штаб.")
+        if not isinstance(target, d.VoiceChannel):
+            return await respond(inter, "Голосовой канал штаба ещё не настроен.")
+        if source != target:
+            return await respond(inter, "Подключись к голосовому каналу «Штаб White», чтобы собрать участников.")
+        candidates = [
+            (channel, member)
+            for channel in guild.voice_channels
+            if channel != target and rooms.find(channel)
+            for member in channel.members
+            if not member.bot and target.permissions_for(member).connect
+        ]
+        if not candidates:
+            return await respond(inter, "Во временных комнатах нет участников, которых можно перенести.")
         await inter.response.defer(ephemeral=True)
         moved = failed = 0
-        for member in [*source.members]:
-            if member.bot or not target.permissions_for(member).connect or not member.voice or member.voice.channel != source:
+        for channel, member in candidates:
+            if not member.voice or member.voice.channel != channel:
                 continue
             try:
                 await member.move_to(target, reason=f"Сбор в штабе от {inter.author.id}")
