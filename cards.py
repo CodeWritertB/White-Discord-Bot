@@ -1,5 +1,6 @@
 import re
 from io import BytesIO
+from math import ceil
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
@@ -43,13 +44,25 @@ def announcement_card(body, display_name, username, role_name, avatar_bytes=None
         lines.append(wrapped)
     if len(lines) > 60:
         lines = [*lines[:59], [("… Продолжение в тексте уведомления", font)]]
-    image = Image.new("RGB", (920, 274 + 38 * len(lines)), "#111318")
+    heading = "WHITE · Объявление"
+    small = ImageFont.truetype(str(FONT), 21)
+    author_parts = [(token, emoji_font if EMOJI.fullmatch(token) else font)
+                    for token in re.split(f"({EMOJI.pattern})", " ".join(display_name.split()))]
+    details = f"@{username}  ·  {role_name}"
+    content_width = max(
+        82 + title.getlength(heading),
+        121 + max(small.getlength(details), sum(face.getlength(token) for token, face in author_parts)),
+        max(sum(face.getlength(token) for token, face in line) for line in lines),
+    )
+    card_width = min(920, 96 + ceil(content_width))
+    right = card_width - 48
+    image = Image.new("RGB", (card_width, 292 + 38 * len(lines)), "#111318")
     draw = ImageDraw.Draw(image)
     draw.rectangle((48, 36, 112, 42), fill="#dfbd84")
     with Image.open(ASSETS / "white-logo.png") as logo:
         paste_round(image, logo, (48, 55), 64, 16)
-    draw.text((130, 87), "WHITE · Объявление", font=title, fill="#dfbd84", anchor="lm")
-    draw.rounded_rectangle((48, 137, 872, 233), radius=22, fill="#1b1e25", outline="#30343d", width=2)
+    draw.text((130, 87), heading, font=title, fill="#dfbd84", anchor="lm")
+    draw.rounded_rectangle((48, 137, right, 233), radius=22, fill="#1b1e25", outline="#30343d", width=2)
     draw.ellipse((64, 153, 127, 216), fill="#454a58")
     if avatar_bytes:
         try:
@@ -57,24 +70,21 @@ def announcement_card(body, display_name, username, role_name, avatar_bytes=None
                 paste_round(image, avatar, (64, 153), 64, 32)
         except (OSError, ValueError):
             pass
-    small = ImageFont.truetype(str(FONT), 21)
     x = 145
-    for token in re.split(f"({EMOJI.pattern})", " ".join(display_name.split())):
-        face = emoji_font if EMOJI.fullmatch(token) else font
-        while token and x + face.getlength(token) > 848:
+    for token, face in author_parts:
+        while token and x + face.getlength(token) > right - 24:
             token = token[:-1] if face is font else ""
         draw.text((x, 178), token, font=face, fill="#f3f4f6", anchor="ls")
         x += face.getlength(token)
-    details = f"@{username}  ·  {role_name}"
-    if small.getlength(details) > 703:
-        while small.getlength(details + "…") > 703:
+    if small.getlength(details) > right - 169:
+        while small.getlength(details + "…") > right - 169:
             details = details[:-1]
         details += "…"
     draw.text((145, 198), details, font=small, fill="#c7cbd2", anchor="lm")
     for index, line in enumerate(lines):
         x = 48
         for token, face in line:
-            draw.text((x, 259 + index * 38), token, font=face, fill="#f3f4f6", anchor="ls")
+            draw.text((x, 277 + index * 38), token, font=face, fill="#f3f4f6", anchor="ls")
             x += face.getlength(token)
     output = BytesIO()
     image.save(output, format="PNG")
