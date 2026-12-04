@@ -10,6 +10,31 @@ ASSETS = Path(__file__).with_name("assets")
 FONT = ASSETS / "NotoSans-Regular.ttf"
 
 
+def announcement_card(body):
+    font = ImageFont.truetype(str(FONT), 26)
+    title = ImageFont.truetype(str(FONT), 38)
+    lines = []
+    for paragraph in body.split("\n"):
+        line = ""
+        for char in paragraph:
+            if font.getlength(line + char) > 800:
+                lines.append(line.rstrip())
+                line = ""
+            line += char
+        lines.append(line.rstrip())
+    if len(lines) > 60:
+        lines = [*lines[:59], "… Продолжение в тексте уведомления"]
+    image = Image.new("RGB", (920, 160 + 38 * len(lines)), "#111318")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((48, 36, 112, 42), fill="#dfbd84")
+    draw.text((48, 59), "WHITE · Объявление", font=title, fill="#dfbd84")
+    for index, line in enumerate(lines):
+        draw.text((48, 124 + index * 38), line, font=font, fill="#f3f4f6")
+    output = BytesIO()
+    image.save(output, format="PNG")
+    return output.getvalue()
+
+
 def application_card(number, username, data, display_name=None, avatar_bytes=None):
     regular = ImageFont.truetype(str(FONT), 23)
     label_font = ImageFont.truetype(str(FONT), 20)

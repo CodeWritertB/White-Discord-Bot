@@ -79,12 +79,12 @@ def lookup(guild, key, kind, config=None):
     return guild.get_role(identity) if kind == "roles" else guild.get_channel(identity)
 
 
-ROLES = dict(boss="Босс", deputy="Зам", coder="Кодер", smuggler="Контрабандист",
-             business="Бизнесмен", accountant="Бухгалтер", raider="Рейдер",
+ROLES = dict(boss="Босс", deputy="Зам", business="Грувер", accountant="Логист",
+             raider="Главнокомандующий",
              recruiter="Рекрутёр", pvp="ПВП", pve="ПВЕ", member="Свояк",
              trial="Пробник", guest="Кто ты, воин?", unverified="Не верифицирован", clan_ping="Клан",
              **{f"star{n}": "⭐" * n for n in range(1, 6)})
-POSTS = ("coder", "smuggler", "business", "accountant", "raider")
+POSTS = ("raider", "accountant", "business")
 HIGH_STAFF = ("boss", "deputy", *POSTS)
 REVIEWERS = (*HIGH_STAFF, "recruiter")
 CLAN = ("trial", "member", *REVIEWERS)
@@ -105,22 +105,22 @@ CHANNELS = {
     "voice": ("Штаб White", "squad", True, CLAN, True),
     "lobby": ("Создать комнату", "squad", True, CLAN, True),
     "reviews": ("заявки", "staff", False, REVIEWERS, False),
-    "adminChat": ("админ-чат", "staff", False, ("boss", "deputy", "coder"), True),
+    "adminChat": ("админ-чат", "staff", False, ("boss", "deputy"), True),
     "highVoice": ("Хай войс", "staff", True, HIGH_STAFF, True),
     "resources": ("учёт-ресурсов", "staff", False, HIGH_STAFF, False),
-    "logs": ("логи-сервера", "staff", False, ("boss", "deputy", "coder"), False),
-    "adminLogs": ("админ-логи", "staff", False, ("boss", "deputy", "coder"), False),
+    "logs": ("логи-сервера", "staff", False, ("boss", "deputy"), False),
+    "adminLogs": ("админ-логи", "staff", False, ("boss", "deputy"), False),
 }
 CHANNEL_EMOJI = dict(verify="🔑", rules="📜", info="🤍", apply="📝", interview="🎙️",
                      interview2="🎙️", interview3="🎙️", interview4="🎙️", chat="💬", videos="🎬", adminChat="🔒", highVoice="🎙️", announcements="📢", voice="🎧", lobby="➕",
                      reviews="📨", logs="📋", adminLogs="🛠️", pictures="🖼️", resources="📦")
-ROLE_EMOJI = dict(boss="👑", deputy="🛡️", coder="💻", smuggler="📦", business="💼",
+ROLE_EMOJI = dict(boss="👑", deputy="🛡️", business="💼",
                   accountant="📊", raider="💥", recruiter="📣", pvp="⚔️", pve="🌾",
                   member="🤍", trial="⏳", guest="👤", unverified="🔒", clan_ping="📣")
 
 
 ROLE_COLORS = dict(
-    boss=0xE5484D, deputy=0xA477E8, coder=0x4299E1, smuggler=0xBA8057,
+    boss=0xE5484D, deputy=0xA477E8,
     business=0x42B983, accountant=0x39B8BA, raider=0xE87941, recruiter=0xCD6CB5,
     pvp=0xD85B75, pve=0x86B957, member=0x7186C9, trial=0xA1A9B8,
     guest=0x778294, unverified=0x616976, botRole=0x5D6BEA, clan_ping=0,

@@ -7,7 +7,7 @@ import rules
 from storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS, ROLES, VERIFIED, channel_name, db, get_config, has, lookup, role_name, save
 
 REASON = "White Bot · White"
-STYLE_VERSION = 20
+STYLE_VERSION = 21
 ROLE_ORDER_WARNING = (
     "Discord не разрешил выставить порядок ролей. Подними управляемую роль White Bot "
     "выше всех ролей клана в настройках сервера и повтори /setup."
@@ -18,23 +18,15 @@ REQUIRED = (
     "read_message_history", "embed_links", "attach_files", "use_application_commands",
     "send_messages_in_threads", "create_public_threads", "create_private_threads",
 )
-CODER_PERMISSIONS = d.Permissions(
-    manage_guild=True, manage_roles=True, manage_channels=True, view_audit_log=True,
-    manage_messages=True, manage_threads=True, manage_webhooks=True,
-    manage_guild_expressions=True, manage_events=True, manage_nicknames=True,
-    kick_members=True, ban_members=True, moderate_members=True,
-    move_members=True, mute_members=True, deafen_members=True,
-)
 DEPUTY_PERMISSIONS = d.Permissions(manage_roles=True, move_members=True)
 STAFF_PERMISSIONS = {**dict.fromkeys(HIGH_STAFF, d.Permissions(move_members=True)),
-                     "coder": CODER_PERMISSIONS, "deputy": DEPUTY_PERMISSIONS}
-
-
+                     "deputy": DEPUTY_PERMISSIONS}
+LEGACY_POSTS = {"raider": "Рейдер", "accountant": "Бухгалтер", "business": "Бизнесмен"}
 
 
 # Discord displays only the highest separated role a member has.
 ROLE_ORDER = (
-    "boss", "coder", "accountant", "raider", "business", "smuggler", "deputy", "recruiter",
+    "boss", "raider", "accountant", "business", "deputy", "recruiter",
     "star5", "star4", "star3", "star2", "star1", "member", "trial", "pvp", "pve",
     "guest", "unverified", "clan_ping",
 )
@@ -83,7 +75,7 @@ async def sync_clan_ping(member, config=None, role=None):
 
 def can_configure(member):
     permissions = member.guild_permissions
-    return permissions.administrator or (permissions.manage_guild and has(member, ("coder",)))
+    return permissions.administrator or (permissions.manage_guild and has(member, ("boss", "deputy")))
 
 
 PANEL_EMOJI = {"verify": "🔑", "apply": "📝", "tools:stats": "📊", "tools:promote": "⬆️", "tools:admin": "🛠️"}
@@ -94,10 +86,7 @@ PANELS = {
     "chat": ("**📊 Статистика White**\nУровень, XP, голосовая серия и рейтинг клана.", "tools:stats", "Статистика"),
     "reviews": ("**📨 Набор White**\nЗаявки рассматриваются кнопками под карточками.", "tools:promote", "Перевести пробника"),
     "verify": ("**🔐 Верификация White**\nНажми кнопку и введи **Ник | Имя**, например **CodeWriterB | Борис**.", "verify", "Изменить никнейм"),
-    "rules": ("**📜 Правила White**\n1. Уважай участников. Без травли, угроз и дискриминации.\n"
-              "2. Без спама, мошенничества, читов и публикации чужих данных.\n"
-              "3. Соблюдай договорённости отряда. Споры решай через штаб.\n"
-              "4. Через 30 дней без сообщений и голосовой активности бот исключает участников клана.", None, None),
+    "rules": ("", None, None),
     "info": ("**🤍 WHITE · ROB RUN**\nКлан для ПВП, рейдов и ПВЕ-фарма. Штаб координирует бои "
              "за бизнес-территории и развитие в течение вайпа. Новички начинают с испытательного срока.", None, None),
     "apply": ("**📝 Вступить в WHITE**\nЗаполни заявку в два шага и дождись приглашения в один из войсов для собеседования.", "apply", "Заполнить заявку"),
@@ -151,10 +140,12 @@ def permissions(guild, config, key):
     return result
 
 
-async def publish(guild, config, key, channel, *, repost=False):
+async def publish(guild, config, key, channel, *, repost=False, info_text=None):
     if key not in PANELS:
         return
     text, action, label = PANELS[key]
+    if key == "info" and info_text is not None:
+        text = info_text
     buttons = [button(action, label, emoji=PANEL_EMOJI[action])] if action else []
     if key == "reviews":
         buttons.append(button("tools:invite", "Пригласить на сервер", emoji="🔗"))
@@ -170,7 +161,7 @@ async def publish(guild, config, key, channel, *, repost=False):
             message = await original.fetch_message(int(old["message"]))
         except d.NotFound:
             pass
-    if key == "rules" and config.get("rules_text"):
+    if key == "rules":
         await rules.publish(guild, config, channel)
         if message and message.author.id == guild.me.id:
             try:
@@ -183,6 +174,8 @@ async def publish(guild, config, key, channel, *, repost=False):
     if key == "reviews" and message and original.id == channel.id:
         repost = repost or (channel.last_message_id or 0) > message.id
     if message and message.author.id == guild.me.id and original.id == channel.id and not repost:
+        if key == "info" and message.content == text:
+            return
         await message.edit(content=text, components=buttons)
         return
     new = await channel.send(text, components=buttons)
@@ -252,6 +245,7 @@ async def install(guild):
         raise ValueError("Не хватает прав: " + ", ".join(missing))
     config = get_config(guild)
     configured = {}
+    config["roles"] = {key: value for key, value in config["roles"].items() if key in ROLES}
     if guild.name.casefold() in ("black squad", "black squad - rob run", "black squad · rob run"):
         if guild.me.guild_permissions.manage_guild:
             await guild.edit(name="WHITE - ROB RUN", reason=REASON)
@@ -262,8 +256,13 @@ async def install(guild):
         color = d.Color(ROLE_COLORS[key])
         separated = key != "clan_ping"
         names = (name, original_name, name.replace("🤍", "🖤", 1))
-        role = lookup(guild, key, "roles", config) or next(
-            (item for item in guild.roles if item.name in names and not item.managed), None)
+        role = None
+        if key in LEGACY_POSTS:
+            role = next((item for item in guild.roles if not item.managed
+                         and item.name.rsplit("┃", 1)[-1].strip() == original_name), None)
+        role = role or lookup(guild, key, "roles", config) or next(
+            (item for item in guild.roles if not item.managed and
+             (item.name in names or item.name.rsplit("┃", 1)[-1].strip() == LEGACY_POSTS.get(key))), None)
         if role is None:
             role = await guild.create_role(name=name, color=color, hoist=separated, reason=REASON)
         if not role.is_assignable():
@@ -420,9 +419,9 @@ async def audit(guild):
                        if requested and not getattr(role.permissions, name)]
             if missing:
                 findings.append(f"Роли «{label}» не выданы права: " + ", ".join(missing))
-        if role and role.permissions.administrator and key not in ("boss", "coder"):
+        if role and role.permissions.administrator and key not in ("boss",):
             findings.append(f"Проверь право администратора: {label}")
-    for key in ("coder", "deputy"):
+    for key in ("deputy",):
         manager = lookup(guild, key, "roles", config)
         if manager is None:
             continue

@@ -8,6 +8,7 @@ import disnake as d
 from disnake.ext import commands, tasks
 
 import activity
+from cards import announcement_card
 from admin_panel import AdminPanel, status_embed
 import recruitment
 import rooms
@@ -16,7 +17,7 @@ import server
 import streaks
 import wipe_server
 from recruitment import respond
-from storage import HIGH_STAFF, LEVELS, REVIEWERS, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, write
+from storage import CLAN, HIGH_STAFF, LEVELS, REVIEWERS, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, write
 
 GUILD_ID = int(os.getenv("DISCORD_GUILD_ID") or 0)
 def missing_intents(intents, flags):
@@ -25,6 +26,8 @@ def missing_intents(intents, flags):
         missing.append("Server Members Intent")
     if intents.message_content and not (flags.gateway_message_content or flags.gateway_message_content_limited):
         missing.append("Message Content Intent")
+    if intents.presences and not (flags.gateway_presence or flags.gateway_presence_limited):
+        missing.append("Presence Intent")
     return missing
 
 
@@ -52,7 +55,8 @@ sync_flags.sync_commands_debug = True
 sync_flags.allow_command_deletion = True
 bot = WhiteBot(
     command_sync_flags=sync_flags,
-    intents=d.Intents(guilds=True, members=True, messages=True, message_content=True, voice_states=True, moderation=True),
+    intents=d.Intents(guilds=True, members=True, messages=True, message_content=True, voice_states=True,
+                      moderation=True, presences=os.getenv("DISCORD_PRESENCES") == "1"),
     test_guilds=[GUILD_ID] if GUILD_ID else None, allowed_mentions=d.AllowedMentions.none(),
 )
 SERVER_MANAGER = d.Permissions(manage_guild=True)
@@ -77,7 +81,7 @@ async def report(inter, heading, lines, name):
 @bot.slash_command(description="Применить настройки White к существующим каналам и ролям", default_member_permissions=SERVER_MANAGER)
 async def setup(inter):
     if not enabled(inter.guild) or not server.can_configure(inter.author):
-        return await respond(inter, "Команда доступна администратору или Кодеру.")
+        return await respond(inter, "Команда доступна администратору или руководству с правом управления сервером.")
     if config_lock.locked():
         return await respond(inter, "Настройка уже выполняется.")
     await inter.response.defer(ephemeral=True)
@@ -103,7 +107,7 @@ async def wipe(inter):
 
 async def rules_import(inter, channel=None, file=None):
     if not enabled(inter.guild) or not server.can_configure(inter.author):
-        return await respond(inter, "Команда доступна администратору или Кодеру.")
+        return await respond(inter, "Команда доступна администратору или руководству с правом управления сервером.")
     if config_lock.locked():
         return await respond(inter, "Настройка уже выполняется.")
     await inter.response.defer(ephemeral=True)
@@ -135,14 +139,14 @@ async def admin(inter):
 
 async def open_admin(inter):
     if not enabled(inter.guild) or not server.can_configure(inter.author):
-        return await respond(inter, "Настройка доступна администратору или Кодеру.")
+        return await respond(inter, "Настройка доступна администратору или руководству с правом управления сервером.")
     await inter.response.send_message(embed=status_embed(inter.guild),
                                       view=AdminPanel(inter.guild, config_lock), ephemeral=True)
 
 
 async def server_audit(inter):
     if not enabled(inter.guild) or not server.can_configure(inter.author):
-        return await respond(inter, "Команда доступна администратору или Кодеру.")
+        return await respond(inter, "Команда доступна администратору или руководству с правом управления сервером.")
     await inter.response.defer(ephemeral=True)
     await report(inter, "Аудит White", await server.audit(inter.guild), "server_audit")
 
@@ -288,7 +292,7 @@ async def tools_action(inter, action):
     if action == "admin":
         return await open_admin(inter)
     if action == "refresh-apps":
-        if not has(inter.author, ("boss", "deputy", "coder")) and not inter.author.guild_permissions.administrator:
+        if not has(inter.author, ("boss", "deputy")) and not inter.author.guild_permissions.administrator:
             return await respond(inter, "Обновлять карточки может руководство.")
         if config_lock.locked():
             return await respond(inter, "Настройка уже выполняется.")
@@ -313,7 +317,7 @@ async def tools_action(inter, action):
         return await handler(inter)
     if action.startswith("rules"):
         if not server.can_configure(inter.author):
-            return await respond(inter, "Импорт правил доступен администратору или Кодеру.")
+            return await respond(inter, "Импорт правил доступен администратору или руководству с правом управления сервером.")
         if action == "rules":
             return await respond(inter, "📜 Откуда перенести правила?", buttons=[
                 server.button("tools:rules-pick", "Из канала", emoji="💬"),
@@ -487,13 +491,19 @@ async def forward_announcement(message):
     if channel is None or channel.id != message.channel.id:
         return
 
-    reference = message.to_reference(type=d.MessageReferenceType.forward, fail_if_not_exists=False)
+    body = message.clean_content.strip() or "Материалы прикреплены к сообщению в Discord."
+    image = await asyncio.to_thread(announcement_card, body)
+    header = f"**📢 Объявление White** · [Открыть в Discord]({message.jump_url})"
+    parts = rules.split_text(body.splitlines(), limit=1750)
     limit = asyncio.Semaphore(5)
 
     async def deliver(member):
         async with limit:
             try:
-                await member.send(reference=reference, allowed_mentions=d.AllowedMentions.none())
+                await member.send(f"{header}\n\n{parts[0]}", file=d.File(io.BytesIO(image), "white-announcement.png"),
+                                  allowed_mentions=d.AllowedMentions.none())
+                for part in parts[1:]:
+                    await member.send(part, allowed_mentions=d.AllowedMentions.none())
             except d.Forbidden:
                 pass
             except d.HTTPException:
@@ -638,6 +648,32 @@ async def check_inactive():
             logging.exception("Проверка неактива")
 
 
+@tasks.loop(minutes=1)
+async def refresh_clan_info():
+    guild = bot.get_guild(GUILD_ID)
+    if not guild or not bot.is_ready() or config_lock.locked():
+        return
+    async with config_lock:
+        config = get_config(guild)
+        channel = lookup(guild, "info", "channels", config)
+        if not config.get("ready") or channel is None:
+            return
+        members = [member for member in guild.members if not member.bot and has(member, CLAN, config)]
+        online = str(sum(member.status != d.Status.offline for member in members)) if bot.intents.presences else "недоступно"
+        in_voice = sum(member.voice is not None and member.voice.channel is not None for member in members)
+        text = (
+            "**🤍 WHITE · ROB RUN**\n"
+            "Клан для ПВП, рейдов и ПВЕ-фарма. Новички начинают с испытательного срока.\n\n"
+            f"👥 **В составе** · {len(members)}\n"
+            f"🟢 **В сети** · {online}\n"
+            f"🎧 **В голосовых** · {in_voice}"
+        )
+        try:
+            await server.publish(guild, config, "info", channel, info_text=text)
+        except d.HTTPException:
+            logging.exception("Не удалось обновить сведения о клане White")
+
+
 @bot.event
 async def on_ready():
     global last_room_presence
@@ -686,6 +722,8 @@ async def on_ready():
         check_inactive.start()
     if not show_rooms_in_profile.is_running():
         show_rooms_in_profile.start()
+    if not refresh_clan_info.is_running():
+        refresh_clan_info.start()
 
 
 if __name__ == "__main__":

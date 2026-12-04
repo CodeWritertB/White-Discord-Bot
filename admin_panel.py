@@ -39,7 +39,7 @@ class AdminView(d.ui.View):
     async def interaction_check(self, inter):
         if can_configure(inter.author):
             return True
-        await inter.response.send_message("Нужна роль Кодер или права администратора.", ephemeral=True)
+        await inter.response.send_message("Нужны права администратора или роль Босс/Зам с правом управления сервером.", ephemeral=True)
         return False
 
     async def on_error(self, error, item, inter):
