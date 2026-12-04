@@ -12,24 +12,39 @@ FONT = ASSETS / "NotoSans-Regular.ttf"
 
 def announcement_card(body):
     font = ImageFont.truetype(str(FONT), 26)
+    emoji_font = ImageFont.truetype(str(ASSETS / "NotoEmoji.ttf"), 26)
     title = ImageFont.truetype(str(FONT), 38)
     lines = []
-    for paragraph in body.split("\n"):
-        line = ""
-        for char in paragraph:
-            if font.getlength(line + char) > 800:
-                lines.append(line.rstrip())
-                line = ""
-            line += char
-        lines.append(line.rstrip())
+    for paragraph in body.replace("┃", "|").split("\n"):
+        line = []
+        width = 0
+        offset = 0
+        for match in EMOJI.finditer(paragraph):
+            line.extend((char, font) for char in paragraph[offset:match.start()])
+            line.append((match.group(), emoji_font))
+            offset = match.end()
+        line.extend((char, font) for char in paragraph[offset:])
+        wrapped = []
+        for token, face in line:
+            length = face.getlength(token)
+            if width + length > 800:
+                lines.append(wrapped)
+                wrapped = []
+                width = 0
+            wrapped.append((token, face))
+            width += length
+        lines.append(wrapped)
     if len(lines) > 60:
-        lines = [*lines[:59], "… Продолжение в тексте уведомления"]
+        lines = [*lines[:59], [("… Продолжение в тексте уведомления", font)]]
     image = Image.new("RGB", (920, 160 + 38 * len(lines)), "#111318")
     draw = ImageDraw.Draw(image)
     draw.rectangle((48, 36, 112, 42), fill="#dfbd84")
     draw.text((48, 59), "WHITE · Объявление", font=title, fill="#dfbd84")
     for index, line in enumerate(lines):
-        draw.text((48, 124 + index * 38), line, font=font, fill="#f3f4f6")
+        x = 48
+        for token, face in line:
+            draw.text((x, 145 + index * 38), token, font=face, fill="#f3f4f6", anchor="ls")
+            x += face.getlength(token)
     output = BytesIO()
     image.save(output, format="PNG")
     return output.getvalue()
