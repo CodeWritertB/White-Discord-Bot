@@ -51,12 +51,13 @@ def announcement_card(body):
 
 
 def application_card(number, username, data, display_name=None, avatar_bytes=None):
-    regular = ImageFont.truetype(str(FONT), 23)
-    label_font = ImageFont.truetype(str(FONT), 20)
+    regular = ImageFont.truetype(str(FONT), 26)
+    label_font = ImageFont.truetype(str(FONT), 23)
     title = ImageFont.truetype(str(FONT), 38)
     margin, gap, tile = 42, 16, 268
     width = 2 * margin + 3 * tile + 2 * gap
     rows = []
+    short_labels = {"hours": "Часы в ROB RUN", "activity": "Онлайн в день", "specialty": "Направление"}
 
     def wrap(value, font, max_width):
         lines, line = [], ""
@@ -75,54 +76,76 @@ def application_card(number, username, data, display_name=None, avatar_bytes=Non
 
     for index, (key, (label, _, emoji)) in enumerate(FIELDS.items()):
         tile_width = tile if index < 6 else width - 2 * margin
-        labels = wrap(label, label_font, tile_width - 44)
+        labels = wrap(short_labels.get(key, label), label_font, tile_width - 110)
         values = wrap(data.get(key) or "—", regular, tile_width - 44)
-        rows.append((emoji, labels, values, tile_width))
-    heights = [max(tile, *(116 + 26 * len(labels) + 32 * len(values)
-                          for _, labels, values, _ in rows[start:start + 3])) for start in (0, 3)]
-    heights.extend(112 + 26 * len(labels) + 32 * len(values) for _, labels, values, _ in rows[6:])
-    image = Image.new("RGB", (width, 228 + sum(heights) + 3 * gap + margin), "#111318")
+        rows.append((key, emoji, labels, values, tile_width))
+    heights = [max(tile, *(84 + 28 * len(labels) + 34 * len(values)
+                          for _, _, labels, values, _ in rows[start:start + 3])) for start in (0, 3)]
+    heights.extend(max(150, 100 + 34 * len(values)) for _, _, _, values, _ in rows[6:])
+    image = Image.new("RGB", (width, 260 + sum(heights) + 3 * gap + margin), "#111318")
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((48, 42, 100, 47), radius=2, fill="#c4a675")
-    draw.text((48, 57), "WHITE", font=title, fill="#f2f3f6")
+    with Image.open(ASSETS / "white-logo.png") as logo:
+        image.paste(ImageOps.fit(logo.convert("RGB"), (64, 64), Image.Resampling.LANCZOS), (42, 59))
+    draw.text((122, 70), "WHITE", font=title, fill="#f2f3f6")
     draw.text((width - 48, 76), f"Заявка №{number}", font=label_font, fill="#dfbd84", anchor="rm")
-    draw.rounded_rectangle((42, 140, width - 42, 207), 22, fill="#1b1e25", outline="#30343d", width=2)
-    draw.ellipse((58, 155, 99, 196), fill="#454a58")
+    draw.rounded_rectangle((42, 140, width - 42, 239), 26, fill="#1b1e25", outline="#30343d", width=2)
+    draw.ellipse((62, 158, 125, 221), fill="#454a58")
     if avatar_bytes:
         try:
             with Image.open(BytesIO(avatar_bytes)) as source:
-                avatar = ImageOps.fit(source.convert("RGB"), (42, 42))
-            mask = Image.new("L", (42, 42))
-            ImageDraw.Draw(mask).ellipse((0, 0, 41, 41), fill=255)
-            image.paste(avatar, (58, 155), mask)
+                avatar = ImageOps.fit(source.convert("RGB"), (64, 64))
+            mask = Image.new("L", (64, 64))
+            ImageDraw.Draw(mask).ellipse((0, 0, 63, 63), fill=255)
+            image.paste(avatar, (62, 158), mask)
         except (OSError, ValueError):
             pass
     profile = display_name or username
-    emoji_font = ImageFont.truetype(str(ASSETS / "NotoEmoji.ttf"), 23)
-    x = 110
+    emoji_font = ImageFont.truetype(str(ASSETS / "NotoEmoji.ttf"), 26)
+    x = 144
     for token in re.split(f"({EMOJI.pattern})", profile):
         face = emoji_font if EMOJI.fullmatch(token) else regular
         while token and x + face.getlength(token) > 840:
             token = token[:-1] if face is regular else ""
-        draw.text((x, 173), token, font=face, fill="#f2f3f6", anchor="ls")
+        color = "#ff9850" if token.startswith("🔥") else "#85dafa" if token.startswith("❄") else "#f2f3f6"
+        draw.text((x, 185), token, font=face, fill=color, anchor="ls")
         x += face.getlength(token)
-    draw.text((110, 177), "@" + username if username else "Логин недоступен", font=label_font, fill="#c7cbd2")
-    y = 228
+    draw.text((144, 191), "@" + username if username else "Логин недоступен", font=label_font, fill="#c7cbd2")
+    y = 260
     for group, height in zip((rows[:3], rows[3:6], rows[6:7], rows[7:]), heights):
-        for col, (emoji, labels, values, tile_width) in enumerate(group):
+        for col, (key, emoji, labels, values, tile_width) in enumerate(group):
             x = margin + col * (tile + gap)
             draw.rounded_rectangle((x, y, x + tile_width, y + height), radius=24,
                                    fill="#1b1e25", outline="#30343d", width=2)
-            draw.rounded_rectangle((x + 22, y + 22, x + 76, y + 76), radius=15, fill="#292720")
+            label_x = x + (84 + tile_width - 22) / 2
+            icon_x = x + 22
+            if tile_width > tile:
+                label_x = x + tile_width / 2 + 34
+                icon_x = round(label_x - max(label_font.getlength(line) for line in labels) / 2 - 68)
+            draw.rounded_rectangle((icon_x, y + 22, icon_x + 54, y + 76), radius=15, fill="#292720")
             asset = ASSETS / "application-emoji" / f"{ord(emoji):x}.png"
             with Image.open(asset) as icon:
                 badge = icon.convert("RGBA").resize((30, 30), Image.Resampling.LANCZOS)
-                image.paste(badge, (x + 34, y + 34), badge)
+                image.paste(badge, (icon_x + 12, y + 34), badge)
+            label_center = max(49, 25 + 14 * (len(labels) - 1))
             for line_index, line in enumerate(labels):
-                draw.text((x + 22, y + 92 + line_index * 26), line, font=label_font, fill="#dfbd84")
-            value_y = y + 104 + len(labels) * 26
+                draw.text((label_x, y + label_center + (line_index - (len(labels) - 1) / 2) * 28),
+                          line, font=label_font, fill="#dfbd84", anchor="mm", stroke_width=1)
+            value_top = y + max(84, label_center + 14 * len(labels) + 10)
+            value_y = (value_top + y + height - 12 - (len(values) - 1) * 34) / 2
+            modes = (re.findall(r"\bPv[PE]\b", data.get("specialty") or "", re.IGNORECASE)
+                     if key == "specialty" else [])
+            if modes:
+                modes = list(dict.fromkeys(mode[:2].capitalize() + mode[-1].upper() for mode in modes))
+                for index, mode in enumerate(modes):
+                    center = x + tile_width / 2 + (index - (len(modes) - 1) / 2) * 87
+                    background, foreground = ("#4b2734", "#ffa0b2") if mode == "PvP" else ("#203e36", "#9be9bd")
+                    draw.rounded_rectangle((center - 39, value_y - 20, center + 39, value_y + 20), 14, fill=background)
+                    draw.text((center, value_y), mode, font=regular, fill=foreground, anchor="mm")
+                continue
             for line_index, line in enumerate(values):
-                draw.text((x + 22, value_y + line_index * 32), line, font=regular, fill="#f2f3f6")
+                draw.text((x + tile_width / 2, value_y + line_index * 34), line,
+                          font=regular, fill="#f2f3f6", anchor="mm")
         y += height + gap
     result = BytesIO()
     image.save(result, format="PNG")
