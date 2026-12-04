@@ -17,7 +17,7 @@ import server
 import streaks
 import wipe_server
 from recruitment import respond
-from storage import CLAN, HIGH_STAFF, LEVELS, REVIEWERS, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, write
+from storage import CLAN, HIGH_STAFF, LEVELS, REVIEWERS, ROLES, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, write
 
 GUILD_ID = int(os.getenv("DISCORD_GUILD_ID") or 0)
 def missing_intents(intents, flags):
@@ -503,9 +503,20 @@ async def forward_announcement(message):
         return
 
     body = message.clean_content.strip() or "Материалы прикреплены к сообщению в Discord."
-    image = await asyncio.to_thread(announcement_card, body)
-    header = f"**📢 Объявление White** · [Открыть в Discord]({message.jump_url})"
-    parts = rules.split_text(body.splitlines(), limit=1750)
+    author = message.author
+    config = get_config(guild)
+    names = {role_id: ROLES[key] for key, role_id in config["roles"].items() if key in REVIEWERS}
+    roles = sorted(getattr(author, "roles", ()), reverse=True)
+    role_name = next((names[str(role.id)] for role in roles if str(role.id) in names), None)
+    if role_name is None:
+        role_name = next((role.name.rsplit("┃", 1)[-1].strip() for role in roles if not role.is_default()), "Участник")
+    avatar = await rooms.avatar_bytes(author.display_avatar)
+    if avatar is None and author.display_avatar != author.default_avatar:
+        avatar = await rooms.avatar_bytes(author.default_avatar)
+    image = await asyncio.to_thread(announcement_card, body, author.display_name, author.name, role_name, avatar)
+    identity = d.utils.escape_markdown(f"{author.display_name} (@{author.name}) · {role_name}")
+    header = f"**📢 Объявление White** · [Открыть в Discord]({message.jump_url})\nАвтор · {identity}"
+    parts = rules.split_text(body.splitlines(), limit=1500)
     limit = asyncio.Semaphore(5)
 
     async def deliver(member):

@@ -10,7 +10,14 @@ ASSETS = Path(__file__).with_name("assets")
 FONT = ASSETS / "NotoSans-Regular.ttf"
 
 
-def announcement_card(body):
+def paste_round(image, source, position, size, radius):
+    badge = ImageOps.fit(source.convert("RGB"), (size, size), Image.Resampling.LANCZOS)
+    mask = Image.new("L", badge.size)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, size - 1, size - 1), radius=radius, fill=255)
+    image.paste(badge, position, mask)
+
+
+def announcement_card(body, display_name, username, role_name, avatar_bytes=None):
     font = ImageFont.truetype(str(FONT), 26)
     emoji_font = ImageFont.truetype(str(ASSETS / "NotoEmoji.ttf"), 26)
     title = ImageFont.truetype(str(FONT), 38)
@@ -36,14 +43,38 @@ def announcement_card(body):
         lines.append(wrapped)
     if len(lines) > 60:
         lines = [*lines[:59], [("… Продолжение в тексте уведомления", font)]]
-    image = Image.new("RGB", (920, 160 + 38 * len(lines)), "#111318")
+    image = Image.new("RGB", (920, 274 + 38 * len(lines)), "#111318")
     draw = ImageDraw.Draw(image)
     draw.rectangle((48, 36, 112, 42), fill="#dfbd84")
-    draw.text((48, 59), "WHITE · Объявление", font=title, fill="#dfbd84")
+    with Image.open(ASSETS / "white-logo.png") as logo:
+        paste_round(image, logo, (48, 55), 64, 16)
+    draw.text((130, 87), "WHITE · Объявление", font=title, fill="#dfbd84", anchor="lm")
+    draw.rounded_rectangle((48, 137, 872, 233), radius=22, fill="#1b1e25", outline="#30343d", width=2)
+    draw.ellipse((64, 153, 127, 216), fill="#454a58")
+    if avatar_bytes:
+        try:
+            with Image.open(BytesIO(avatar_bytes)) as avatar:
+                paste_round(image, avatar, (64, 153), 64, 32)
+        except (OSError, ValueError):
+            pass
+    small = ImageFont.truetype(str(FONT), 21)
+    x = 145
+    for token in re.split(f"({EMOJI.pattern})", " ".join(display_name.split())):
+        face = emoji_font if EMOJI.fullmatch(token) else font
+        while token and x + face.getlength(token) > 848:
+            token = token[:-1] if face is font else ""
+        draw.text((x, 178), token, font=face, fill="#f3f4f6", anchor="ls")
+        x += face.getlength(token)
+    details = f"@{username}  ·  {role_name}"
+    if small.getlength(details) > 703:
+        while small.getlength(details + "…") > 703:
+            details = details[:-1]
+        details += "…"
+    draw.text((145, 198), details, font=small, fill="#c7cbd2", anchor="lm")
     for index, line in enumerate(lines):
         x = 48
         for token, face in line:
-            draw.text((x, 145 + index * 38), token, font=face, fill="#f3f4f6", anchor="ls")
+            draw.text((x, 259 + index * 38), token, font=face, fill="#f3f4f6", anchor="ls")
             x += face.getlength(token)
     output = BytesIO()
     image.save(output, format="PNG")
@@ -86,10 +117,7 @@ def application_card(number, username, data, display_name=None, avatar_bytes=Non
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((48, 42, 100, 47), radius=2, fill="#c4a675")
     with Image.open(ASSETS / "white-logo.png") as logo:
-        badge = ImageOps.fit(logo.convert("RGB"), (64, 64), Image.Resampling.LANCZOS)
-        mask = Image.new("L", badge.size)
-        ImageDraw.Draw(mask).rounded_rectangle((0, 0, 63, 63), radius=16, fill=255)
-        image.paste(badge, (42, 59), mask)
+        paste_round(image, logo, (42, 59), 64, 16)
     draw.text((122, 91), "WHITE", font=title, fill="#f2f3f6", anchor="lm")
     draw.text((width - 48, 91), f"Заявка №{number}", font=label_font, fill="#dfbd84", anchor="rm")
     draw.rounded_rectangle((42, 140, width - 42, 239), 26, fill="#1b1e25", outline="#30343d", width=2)
