@@ -148,6 +148,7 @@ async def onboarding(inter, action):
     if not channel:
         return await respond(inter, "Канал рассмотрения не настроен.")
     await inter.response.defer(ephemeral=True)
+    data.update(discord_username=member.name, discord_display_name=member.display_name)
     entry = write("INSERT OR IGNORE INTO applications(guild,applicant,data,channel) VALUES (?,?,?,?)",
                   *key, json.dumps(data, ensure_ascii=False), str(channel.id))
     if not entry.rowcount:
@@ -201,12 +202,16 @@ def awaiting_avatar_filename(number):
 
 
 async def profile_card(number, member, data):
-    try:
-        avatar = await asyncio.wait_for(member.display_avatar.replace(size=128, format="png").read(), timeout=4)
-    except (d.HTTPException, aiohttp.ClientError, OSError, TimeoutError):
-        avatar = None
+    avatar = None
+    for asset in dict.fromkeys((member.display_avatar, member.default_avatar)):
+        try:
+            avatar = await asyncio.wait_for(asset.replace(size=128, format="png").read(), timeout=4)
+        except (d.HTTPException, aiohttp.ClientError, OSError, TimeoutError):
+            continue
+        if avatar:
+            break
     image = await asyncio.to_thread(application_card, number, member.name, data, member.display_name, avatar)
-    return image, profile_filename(number) if avatar else awaiting_avatar_filename(number)
+    return image, profile_filename(number) if avatar and asset == member.display_avatar else awaiting_avatar_filename(number)
 
 
 def application_components(app, filename=None, *, interactive=True):
@@ -242,7 +247,8 @@ async def update_message(message, app, member=None):
     if regenerate:
         data = json.loads(app["data"])
         if member is None:
-            png = await asyncio.to_thread(application_card, app["id"], "", data, data.get("nick"))
+            png = await asyncio.to_thread(application_card, app["id"], data.get("discord_username", ""), data,
+                                          data.get("discord_display_name") or data.get("nick"))
             image_name = profile_filename(app["id"], complete=False)
         else:
             png, image_name = await profile_card(app["id"], member, data)
@@ -399,7 +405,7 @@ async def restore(guild, fetch_user=None):
                         if fetch_user:
                             try:
                                 candidate = await fetch_user(user_id)
-                            except d.NotFound:
+                            except (d.NotFound, d.Forbidden):
                                 pass
             await update_message(message, find(guild, app["id"]), candidate)
             processed += 1
