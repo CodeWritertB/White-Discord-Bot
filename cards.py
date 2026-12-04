@@ -98,7 +98,7 @@ def application_card(number, username, data, display_name=None, avatar_bytes=Non
     margin, gap, tile = 42, 16, 268
     width = 2 * margin + 3 * tile + 2 * gap
     rows = []
-    short_labels = {"hours": "Часы в ROB RUN", "activity": "Онлайн в день", "specialty": "Направление"}
+    short_labels = {"hours": "Часы в ROB RUN", "activity": "Онлайн в день", "specialty": "Режим игры"}
 
     def wrap(value, font, max_width):
         lines, line = [], ""
