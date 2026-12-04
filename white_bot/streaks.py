@@ -5,8 +5,8 @@ from datetime import date, datetime, timedelta
 
 import disnake as d
 
-from activity import MSK, enrolled, voice_eligible
-from storage import db, write
+from .activity import MSK, enrolled, voice_eligible
+from .storage import db, write
 
 SUFFIX = re.compile(r"\s*(?:(?:🔥|❄)\ufe0f?\s*)+\d+$")
 LIMIT = 32

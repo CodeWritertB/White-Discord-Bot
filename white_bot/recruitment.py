@@ -7,9 +7,9 @@ import time
 import aiohttp
 import disnake as d
 
-from cards import application_card
-from server import REASON, button, log, publish
-from storage import CLAN, FIELDS, REVIEWERS, db, get_config, has, lookup, write
+from .cards import application_card
+from .server import REASON, button, log, publish
+from .storage import CLAN, FIELDS, REVIEWERS, db, get_config, has, lookup, write
 
 drafts = {}
 locks = set()

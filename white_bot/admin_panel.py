@@ -1,7 +1,7 @@
 import disnake as d
 
-from server import assign, button, can_configure
-from storage import CHANNELS, CHANNEL_EMOJI, get_config, lookup
+from .server import assign, button, can_configure
+from .storage import CHANNELS, CHANNEL_EMOJI, get_config, lookup
 
 
 # Adapted from Hunter Bot's status embed and per-setting channel selector.

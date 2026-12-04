@@ -2,10 +2,10 @@ import logging
 
 import disnake as d
 
-import rules
+from . import rules
 
-from storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS, ROLES, VERIFIED, channel_name, db, get_config, has, lookup, role_name, save
-from log_format import describe_error
+from .storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS, ROLES, VERIFIED, channel_name, db, get_config, has, lookup, role_name, save
+from .log_format import describe_error
 
 REASON = "White Bot · White"
 STYLE_VERSION = 23

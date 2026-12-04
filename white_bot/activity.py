@@ -6,8 +6,8 @@ import time
 
 import disnake as d
 
-from server import REASON, log
-from storage import CLAN, LEVELS, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, write
+from .server import REASON, log
+from .storage import CLAN, LEVELS, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, write
 
 DAY = 86_400_000
 MINUTE = 60_000

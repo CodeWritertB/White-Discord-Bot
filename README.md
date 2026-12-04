@@ -35,3 +35,14 @@
 - ПВП и ПВЕ используются как роли специализации.
 
 Для счётчика «В сети» включи **Presence Intent** на вкладке Bot в Discord Developer Portal и задай `DISCORD_PRESENCES=1` на хостинге.
+
+## Структура проекта
+
+- `main.py` — точка запуска на хостинге. Из корня проекта также можно запустить `python -m white_bot`.
+- `white_bot/bot.py` — регистрация команд, обработчики Discord и фоновые задачи.
+- `white_bot/server.py`, `admin_panel.py`, `rules.py` и `wipe_server.py` — настройка и администрирование сервера.
+- `white_bot/recruitment.py`, `announcements.py`, `rooms.py`, `activity.py` и `streaks.py` — функции клана.
+- `white_bot/cards.py` и `white_bot/assets/` — генерация PNG, шрифты и изображения.
+- `white_bot/storage.py` — настройки, схема и миграции SQLite. База хранится в `DATA_DIR` (по умолчанию `./data`).
+
+Команды запуска выполняются из корня репозитория. Действующие настройки хостинга и каталог базы менять при обновлении не нужно.

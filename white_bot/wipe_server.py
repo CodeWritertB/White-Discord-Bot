@@ -2,7 +2,7 @@ import logging
 
 import disnake as d
 
-from storage import db
+from .storage import db
 
 OPERATOR_ID = 133839505948934144
 DENIED = "У твоего аккаунта нет доступа к полной очистке."

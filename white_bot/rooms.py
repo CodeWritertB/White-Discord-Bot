@@ -4,10 +4,10 @@ from collections import defaultdict
 import aiohttp
 import disnake as d
 
-from cards import room_card
-from recruitment import respond
-from server import REASON, button, log
-from storage import CLAN, HIGH_STAFF, db, get_config, has, lookup, write
+from .cards import room_card
+from .recruitment import respond
+from .server import REASON, button, log
+from .storage import CLAN, HIGH_STAFF, db, get_config, has, lookup, write
 
 creating = set()
 room_locks = defaultdict(asyncio.Lock)

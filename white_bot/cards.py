@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-from storage import FIELDS
+from .storage import FIELDS
 
 ASSETS = Path(__file__).with_name("assets")
 FONT = ASSETS / "NotoSans-Regular.ttf"

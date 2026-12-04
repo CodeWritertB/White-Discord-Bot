@@ -1,7 +1,7 @@
 """Store the rules text before replacing its Discord channel."""
 import disnake as d
 
-from storage import get_config, lookup, save
+from .storage import get_config, lookup, save
 
 LEGACY_GUILD = 1575305374763061248
 LEGACY_RULES_CHANNEL = 1575305952070991992
