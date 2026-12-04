@@ -51,8 +51,8 @@ def announcement_card(body):
 
 
 def application_card(number, username, data, display_name=None, avatar_bytes=None):
-    regular = ImageFont.truetype(str(FONT), 26)
-    label_font = ImageFont.truetype(str(FONT), 23)
+    regular = ImageFont.truetype(str(FONT), 29)
+    label_font = ImageFont.truetype(str(FONT), 24)
     title = ImageFont.truetype(str(FONT), 38)
     margin, gap, tile = 42, 16, 268
     width = 2 * margin + 3 * tile + 2 * gap
@@ -79,16 +79,19 @@ def application_card(number, username, data, display_name=None, avatar_bytes=Non
         labels = wrap(short_labels.get(key, label), label_font, tile_width - 110)
         values = wrap(data.get(key) or "—", regular, tile_width - 44)
         rows.append((key, emoji, labels, values, tile_width))
-    heights = [max(tile, *(84 + 28 * len(labels) + 34 * len(values)
+    heights = [max(218, *(84 + 28 * len(labels) + 36 * len(values)
                           for _, _, labels, values, _ in rows[start:start + 3])) for start in (0, 3)]
-    heights.extend(max(150, 100 + 34 * len(values)) for _, _, _, values, _ in rows[6:])
+    heights.extend(max(144, 96 + 36 * len(values)) for _, _, _, values, _ in rows[6:])
     image = Image.new("RGB", (width, 260 + sum(heights) + 3 * gap + margin), "#111318")
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((48, 42, 100, 47), radius=2, fill="#c4a675")
     with Image.open(ASSETS / "white-logo.png") as logo:
-        image.paste(ImageOps.fit(logo.convert("RGB"), (64, 64), Image.Resampling.LANCZOS), (42, 59))
-    draw.text((122, 70), "WHITE", font=title, fill="#f2f3f6")
-    draw.text((width - 48, 76), f"Заявка №{number}", font=label_font, fill="#dfbd84", anchor="rm")
+        badge = ImageOps.fit(logo.convert("RGB"), (64, 64), Image.Resampling.LANCZOS)
+        mask = Image.new("L", badge.size)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, 63, 63), radius=16, fill=255)
+        image.paste(badge, (42, 59), mask)
+    draw.text((122, 91), "WHITE", font=title, fill="#f2f3f6", anchor="lm")
+    draw.text((width - 48, 91), f"Заявка №{number}", font=label_font, fill="#dfbd84", anchor="rm")
     draw.rounded_rectangle((42, 140, width - 42, 239), 26, fill="#1b1e25", outline="#30343d", width=2)
     draw.ellipse((62, 158, 125, 221), fill="#454a58")
     if avatar_bytes:
@@ -130,9 +133,9 @@ def application_card(number, username, data, display_name=None, avatar_bytes=Non
             label_center = max(49, 25 + 14 * (len(labels) - 1))
             for line_index, line in enumerate(labels):
                 draw.text((label_x, y + label_center + (line_index - (len(labels) - 1) / 2) * 28),
-                          line, font=label_font, fill="#dfbd84", anchor="mm", stroke_width=1)
+                          line, font=label_font, fill="#dfbd84", anchor="mm")
             value_top = y + max(84, label_center + 14 * len(labels) + 10)
-            value_y = (value_top + y + height - 12 - (len(values) - 1) * 34) / 2
+            value_y = (value_top + y + height - 12 - (len(values) - 1) * 36) / 2
             modes = (re.findall(r"\bPv[PE]\b", data.get("specialty") or "", re.IGNORECASE)
                      if key == "specialty" else [])
             if modes:
@@ -144,7 +147,7 @@ def application_card(number, username, data, display_name=None, avatar_bytes=Non
                     draw.text((center, value_y), mode, font=regular, fill=foreground, anchor="mm")
                 continue
             for line_index, line in enumerate(values):
-                draw.text((x + tile_width / 2, value_y + line_index * 34), line,
+                draw.text((x + tile_width / 2, value_y + line_index * 36), line,
                           font=regular, fill="#f2f3f6", anchor="mm")
         y += height + gap
     result = BytesIO()

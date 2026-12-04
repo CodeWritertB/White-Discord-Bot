@@ -193,12 +193,16 @@ async def notify_reviewers(guild, candidate, number, message, config):
                            and (member.id == guild.owner_id or has(member, REVIEWERS, config))))
 
 
+CARD_VERSION = 5
+
+
 def profile_filename(number, *, complete=True):
-    return f"white-{number}-discord-v4.png" if complete else f"white-{number}-pending-v4.png"
+    kind = "discord" if complete else "pending"
+    return f"white-{number}-{kind}-v{CARD_VERSION}.png"
 
 
 def awaiting_avatar_filename(number):
-    return f"white-{number}-awaiting-avatar-v4.png"
+    return f"white-{number}-awaiting-avatar-v{CARD_VERSION}.png"
 
 
 async def profile_card(number, member, data):
@@ -257,18 +261,21 @@ async def update_message(message, app, member=None):
         else:
             file = d.File(png, image_name)
     card = application_components(app, image_name)
-    if (file is None and len(images) <= 1 and message.flags.is_components_v2 and len(message.components) == 1
-            and isinstance(message.components[0], d.Container)
-            and card_layout(message.components[0]) == card_layout(card)):
-        return
-    if file is None and attachment:
-        file = await attachment.to_file(use_cached=True)
-    payload = {"components": [card], "attachments": keep}
-    if file:
-        payload["file"] = file
-    if not message.flags.is_components_v2 and (message.content or message.embeds):
-        await message.edit(content=None, embeds=[])
-    await message.edit(**payload)
+    unchanged = (file is None and len(images) <= 1 and message.flags.is_components_v2 and len(message.components) == 1
+                 and isinstance(message.components[0], d.Container)
+                 and card_layout(message.components[0]) == card_layout(card))
+    if not unchanged:
+        if file is None and attachment:
+            file = await attachment.to_file(use_cached=True)
+        payload = {"components": [card], "attachments": keep}
+        if file:
+            payload["file"] = file
+        if not message.flags.is_components_v2 and (message.content or message.embeds):
+            await message.edit(content=None, embeds=[])
+        await message.edit(**payload)
+    if image_name == filename:
+        write("UPDATE applications SET card_version=? WHERE id=? AND card_version<>?",
+              CARD_VERSION, app["id"], CARD_VERSION)
 
 
 async def invite_to_interview(inter, app, config, key):
@@ -372,8 +379,9 @@ async def review(inter, action, number):
 
 async def restore(guild, fetch_user=None):
     processed = missing = failed = 0
-    for app in db.execute("SELECT * FROM applications WHERE guild=? AND (message IS NOT NULL OR status=?)",
-                          (str(guild.id), "publishing")).fetchall():
+    for app in db.execute("""SELECT * FROM applications WHERE guild=?
+                          AND (status='publishing' OR (message IS NOT NULL AND card_version<>?))""",
+                          (str(guild.id), CARD_VERSION)).fetchall():
         channel = guild.get_channel(int(app["channel"] or 0))
         if not channel:
             missing += 1
@@ -386,7 +394,9 @@ async def restore(guild, fetch_user=None):
                              f"white-{number}-pending.png", f"white-{number}-discord.png",
                              f"white-{number}-awaiting-avatar.png", f"white-{number}-discord-v2.png",
                              f"white-{number}-awaiting-avatar-v2.png", f"white-{number}-discord-v3.png",
-                             f"white-{number}-pending-v3.png", f"white-{number}-awaiting-avatar-v3.png"}
+                             f"white-{number}-pending-v3.png", f"white-{number}-awaiting-avatar-v3.png",
+                             f"white-{number}-discord-v4.png", f"white-{number}-pending-v4.png",
+                             f"white-{number}-awaiting-avatar-v4.png"}
                 filenames.update(f"black-squad-{number}-{suffix}.png"
                                  for suffix in ("profile", "discord", "pending", "awaiting-avatar"))
                 messages = [item async for item in channel.history(limit=50)

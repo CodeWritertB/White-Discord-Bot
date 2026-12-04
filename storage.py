@@ -51,7 +51,10 @@ db.executescript("""
 """)
 # Older room tables only have the owner and lock state.
 room_columns = {row["name"] for row in db.execute("PRAGMA table_info(rooms)")}
+application_columns = {row["name"] for row in db.execute("PRAGMA table_info(applications)")}
 with db:
+    if "card_version" not in application_columns:
+        db.execute("ALTER TABLE applications ADD COLUMN card_version INTEGER NOT NULL DEFAULT 0")
     if "panel" not in room_columns:
         db.execute("ALTER TABLE rooms ADD COLUMN panel TEXT")
     if "hidden" not in room_columns:
