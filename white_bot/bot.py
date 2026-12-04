@@ -56,6 +56,7 @@ bot = WhiteBot(
 )
 SERVER_MANAGER = d.Permissions(manage_guild=True)
 config_lock = asyncio.Lock()
+headquarters_cleanup_lock = asyncio.Lock()
 last_streak_day = None
 last_room_presence = None
 
@@ -540,6 +541,27 @@ async def on_raw_bulk_message_delete(payload):
         await server.log(guild, "Массовое удаление сообщений", f"<#{payload.channel_id}> · удалено {len(payload.message_ids)}")
 
 
+async def clear_empty_headquarters(guild, channel):
+    config = get_config(guild)
+    if not isinstance(channel, d.VoiceChannel) or channel != lookup(guild, "voice", "channels", config):
+        return
+    if any(not member.bot for member in channel.members):
+        return
+    cutoff = d.utils.utcnow()
+    async with headquarters_cleanup_lock:
+        if any(not member.bot for member in channel.members):
+            return
+        panel = get_config(guild)["panels"].get("voice", {})
+        panel_id = int(panel["message"]) if panel.get("channel") == str(channel.id) else None
+        permissions = channel.permissions_for(guild.me)
+        if not permissions.manage_messages or not permissions.read_message_history:
+            logging.warning("Не удалось очистить чат штаба. Нужны права управления сообщениями и чтения истории.")
+            return
+        deleted = await channel.purge(limit=None, before=cutoff, check=lambda message: message.id != panel_id)
+        if deleted:
+            logging.info("После выхода из штаба удалено сообщений: %d.", len(deleted))
+
+
 @bot.event
 async def on_voice_state_update(member, before, after):
     if not enabled(member.guild):
@@ -555,6 +577,8 @@ async def on_voice_state_update(member, before, after):
                        f"**Откуда** · {getattr(before.channel, 'mention', 'вне канала')}\n"
                        f"**Куда** · {getattr(after.channel, 'mention', 'вне канала')}"),
         ])
+        if before.channel and not member.bot:
+            jobs.append(clear_empty_headquarters(member.guild, before.channel))
         if activity.voice_eligible(member, after) or activity.voice_eligible(member, before):
             jobs.append(streaks.sync_member(member, streaks.today_msk(), True))
     results = await asyncio.gather(*jobs, return_exceptions=True)
