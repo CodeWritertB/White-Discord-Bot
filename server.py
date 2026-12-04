@@ -7,7 +7,7 @@ import rules
 from storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS, ROLES, VERIFIED, channel_name, db, get_config, has, lookup, role_name, save
 
 REASON = "White Bot · White"
-STYLE_VERSION = 21
+STYLE_VERSION = 22
 ROLE_ORDER_WARNING = (
     "Discord не разрешил выставить порядок ролей. Подними управляемую роль White Bot "
     "выше всех ролей клана в настройках сервера и повтори /setup."
@@ -80,8 +80,10 @@ def can_configure(member):
 
 PANEL_EMOJI = {"verify": "🔑", "apply": "📝", "tools:stats": "📊", "tools:promote": "⬆️", "tools:admin": "🛠️"}
 PANEL_EMOJI["tools:resources"] = "📦"
+PANEL_EMOJI["tools:move-hq"] = "🎧"
 PANELS = {
-    "resources": ("**📦 Учёт ресурсов и управление сбором**", "tools:resources", "Остатки и записи"),
+    "resources": ("**📦 Учёт ресурсов**", "tools:resources", "Остатки и записи"),
+    "voice": ("**🎧 Сбор в штабе White**", "tools:move-hq", "Собрать текущий войс в штабе"),
     "adminLogs": ("**🛠️ Управление White**\nНастройки каналов, аудит и импорт правил.", "tools:admin", "Открыть управление"),
     "chat": ("**📊 Статистика White**\nУровень, XP, голосовая серия и рейтинг клана.", "tools:stats", "Статистика"),
     "reviews": ("**📨 Набор White**\nЗаявки рассматриваются кнопками под карточками.", "tools:promote", "Перевести пробника"),
@@ -152,7 +154,6 @@ async def publish(guild, config, key, channel, *, repost=False, info_text=None):
         buttons.append(button("tools:refresh-apps", "Обновить карточки", emoji="🔄"))
     if key == "resources":
         buttons.append(button("tools:resource-add", "Записать приход или расход", emoji="📝"))
-        buttons.append(button("tools:move-hq", "Собрать текущий войс в штабе", emoji="🎧"))
     old = config["panels"].get(key)
     original = guild.get_channel(int(old["channel"])) if old else None
     message = None

@@ -110,8 +110,7 @@ async def panel(channel, owner):
                button("room:lock", "Вход", emoji="🔒"), button("room:hide", "Видимость", emoji="👁️"),
                button("room:transfer", "Передать комнату", emoji="🔁"),
                button("room:kick", "Кикнуть из комнаты", d.ButtonStyle.danger, emoji="🚪"),
-               button("room:video", "Выключить видео" if video_enabled else "Включить видео", emoji="📹"),
-               button("tools:move-hq", "Собрать войс в штабе", emoji="🎧")]
+               button("room:video", "Выключить видео" if video_enabled else "Включить видео", emoji="📹")]
     if room["panel"]:
         try:
             message = await channel.fetch_message(int(room["panel"]))
