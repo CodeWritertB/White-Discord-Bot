@@ -5,6 +5,7 @@ import disnake as d
 import rules
 
 from storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS, ROLES, VERIFIED, channel_name, db, get_config, has, lookup, role_name, save
+from log_format import describe_error
 
 REASON = "White Bot · White"
 STYLE_VERSION = 23
@@ -53,7 +54,7 @@ async def order_roles(guild, configured):
     except d.HTTPException as error:
         if error.code != 50013:
             raise
-        logging.warning("%s Сервер %s. Ответ Discord: %s", ROLE_ORDER_WARNING, guild.id, error)
+        logging.warning("%s Сервер %s. %s", ROLE_ORDER_WARNING, guild.id, describe_error(error))
         return False
     return True
 
@@ -107,11 +108,12 @@ async def log(guild, title, description, staff=False):
     channel = lookup(guild, "adminLogs" if staff else "logs", "channels", config)
     if channel:
         try:
-            await channel.send(embed=d.Embed(title=f"{'🛠️' if staff else '📋'} {title}", description=description[:4096],
-                                             color=0xa98658 if staff else 0x474e5b, timestamp=d.utils.utcnow()))
+            embed = d.Embed(title=f"{'🛠️' if staff else '📋'} {title}", description=description[:4096],
+                            color=0xa98658 if staff else 0x474e5b, timestamp=d.utils.utcnow())
+            embed.set_footer(text="White · Действия администрации" if staff else "White · События сервера")
+            await channel.send(embed=embed, allowed_mentions=d.AllowedMentions.none())
         except d.HTTPException:
-            import logging
-            logging.exception("Ошибка журнала %s", title)
+            logging.exception("Не удалось отправить запись в журнал. Событие: %s", title)
 
 
 def permissions(guild, config, key):

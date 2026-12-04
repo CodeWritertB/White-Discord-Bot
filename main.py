@@ -11,6 +11,7 @@ from disnake.ext import commands, tasks
 import activity
 from cards import announcement_card
 from admin_panel import AdminPanel, status_embed
+from log_format import configure_console, describe_error
 import recruitment
 import rooms
 import rules
@@ -52,7 +53,7 @@ class WhiteBot(commands.InteractionBot):
 
 sync_flags = commands.CommandSyncFlags.default()
 sync_flags.sync_global_commands = False
-sync_flags.sync_commands_debug = True
+sync_flags.sync_commands_debug = False
 sync_flags.allow_command_deletion = True
 bot = WhiteBot(
     command_sync_flags=sync_flags,
@@ -415,7 +416,7 @@ async def dispatch(inter, custom_id):
 
 async def interaction_error(inter, error):
     logging.error("Ошибка взаимодействия", exc_info=(type(error), error, error.__traceback__))
-    text = "Действие не завершено. " + str(error)[:300]
+    text = "Действие не завершено. " + describe_error(error)[:300]
     if inter.response.is_done():
         await inter.followup.send(text, ephemeral=True)
     else:
@@ -577,15 +578,19 @@ async def on_raw_message_delete(payload):
     if not guild:
         return
     author = message.author.mention if message else "Автор неизвестен"
-    body = (message.content or "(без текста)") if message else "(текст недоступен)"
-    await server.log(guild, "Сообщение удалено", f"{author} · <#{payload.channel_id}>\n{body}")
+    body = (message.content or "Сообщение было без текста.") if message else "Текст сообщения недоступен."
+    await server.log(guild, "Сообщение удалено",
+                     f"**Автор** · {author}\n**Канал** · <#{payload.channel_id}>\n\n{body}")
 
 
 @bot.event
 async def on_message_edit(before, after):
     if enabled(after.guild) and not after.author.bot and before.content != after.content:
-        await server.log(after.guild, "Сообщение изменено", f"{after.author.mention} · {after.jump_url}"
-                         f"\nБыло: {before.content}\nСтало: {after.content}")
+        old_text = before.content[:1800] or "(без текста)"
+        new_text = after.content[:1800] or "(без текста)"
+        await server.log(after.guild, "Сообщение изменено",
+                         f"**Автор** · {after.author.mention}\n**Канал** · {after.channel.mention}\n"
+                         f"[Открыть сообщение]({after.jump_url})\n\n**Было**\n{old_text}\n\n**Стало**\n{new_text}")
 
 
 @bot.event
@@ -603,9 +608,12 @@ async def on_voice_state_update(member, before, after):
     if before.channel != after.channel:
         jobs.extend([
             rooms.voice_change(member, before, after),
-            server.log(member.guild, "Голосовой канал", f"{member.mention} · "
-                       f"{getattr(before.channel, 'mention', 'вне канала')} → "
-                       f"{getattr(after.channel, 'mention', 'вне канала')}"),
+            server.log(member.guild,
+                       "Участник перешёл в другой войс" if before.channel and after.channel else
+                       "Участник вошёл в войс" if after.channel else "Участник вышел из войса",
+                       f"**Участник** · {member.mention}\n"
+                       f"**Откуда** · {getattr(before.channel, 'mention', 'вне канала')}\n"
+                       f"**Куда** · {getattr(after.channel, 'mention', 'вне канала')}"),
         ])
         if activity.voice_eligible(member, after) or activity.voice_eligible(member, before):
             jobs.append(streaks.sync_member(member, streaks.today_msk(), True))
@@ -620,9 +628,9 @@ AUDIT_EVENTS = {
     "overwrite_create": "Доступ к каналу добавлен", "overwrite_update": "Доступ к каналу изменён",
     "overwrite_delete": "Доступ к каналу удалён", "role_create": "Роль создана",
     "role_update": "Роль изменена", "role_delete": "Роль удалена", "kick": "Участник исключён",
-    "ban": "Участник заблокирован", "unban": "Блокировка снята", "message_delete": "Модератор удалил сообщение",
-    "message_bulk_delete": "Массовое удаление модератором", "member_role_update": "Модератор изменил роли",
-    "member_update": "Модератор обновил участника",
+    "ban": "Участник заблокирован", "unban": "Блокировка снята", "message_delete": "Сообщение удалено через модерацию",
+    "message_bulk_delete": "Сообщения массово удалены", "member_role_update": "Изменены роли участника",
+    "member_update": "Изменены данные участника",
 }
 
 
@@ -630,8 +638,11 @@ AUDIT_EVENTS = {
 async def on_guild_audit_log_entry_create(entry):
     title = AUDIT_EVENTS.get(entry.action.name)
     if enabled(entry.guild) and title:
-        await server.log(entry.guild, title, f"Исполнитель · {getattr(entry.user, 'mention', 'не указан')}"
-                         f"\nЦель · {entry.target}\nПричина · {entry.reason or 'не указана'}", True)
+        target = getattr(entry.target, "mention", None) or getattr(entry.target, "name", None)
+        target_id = getattr(entry.target, "id", None)
+        target = target or (f"ID {target_id}" if target_id else "Объект недоступен")
+        await server.log(entry.guild, title, f"**Кто** · {getattr(entry.user, 'mention', 'неизвестно')}"
+                         f"\n**Объект** · {target}\n**Причина** · {entry.reason or 'не указана'}", True)
 
 
 @tasks.loop(minutes=1)
@@ -721,6 +732,7 @@ async def on_ready():
                       "Сверь ID сервера и приглашение бота.", GUILD_ID, joined)
     else:
         logging.info("Сервер для слэш-команд: %s (ID %s)", guild.name, guild.id)
+        logging.info("Команды White Bot: %s.", ", ".join(sorted(f"/{command.name}" for command in bot.slash_commands)))
     if guild and ((config := get_config(guild)).get("ready") or config.get("reset_state")):
         needs_update = config.get("reset_state") or config.get("style_version") != server.STYLE_VERSION
         if needs_update and not config_lock.locked():
@@ -762,7 +774,7 @@ async def on_ready():
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
+    configure_console()
     token = os.getenv("DISCORD_TOKEN")
     if not token or not GUILD_ID:
         raise SystemExit("Укажи DISCORD_TOKEN и DISCORD_GUILD_ID в переменных окружения или .env.")
