@@ -193,7 +193,7 @@ async def notify_reviewers(guild, candidate, number, message, config):
                            and (member.id == guild.owner_id or has(member, REVIEWERS, config))))
 
 
-CARD_VERSION = 5
+CARD_VERSION = 6
 
 
 def profile_filename(number, *, complete=True):
@@ -396,7 +396,8 @@ async def restore(guild, fetch_user=None):
                              f"white-{number}-awaiting-avatar-v2.png", f"white-{number}-discord-v3.png",
                              f"white-{number}-pending-v3.png", f"white-{number}-awaiting-avatar-v3.png",
                              f"white-{number}-discord-v4.png", f"white-{number}-pending-v4.png",
-                             f"white-{number}-awaiting-avatar-v4.png"}
+                             f"white-{number}-awaiting-avatar-v4.png", f"white-{number}-discord-v5.png",
+                             f"white-{number}-pending-v5.png", f"white-{number}-awaiting-avatar-v5.png"}
                 filenames.update(f"black-squad-{number}-{suffix}.png"
                                  for suffix in ("profile", "discord", "pending", "awaiting-avatar"))
                 messages = [item async for item in channel.history(limit=50)

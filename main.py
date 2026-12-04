@@ -2,6 +2,7 @@ import asyncio
 import io
 import logging
 import os
+import re
 import time
 
 import disnake as d
@@ -502,7 +503,13 @@ async def forward_announcement(message):
     if channel is None or channel.id != message.channel.id:
         return
 
-    body = message.clean_content.strip() or "Материалы прикреплены к сообщению в Discord."
+    def role_label(match):
+        role = guild.get_role(int(match.group(1)))
+        return "@" + d.utils.escape_markdown(role.name) if role else "@Удалённая роль"
+
+    fallback = "Материалы прикреплены к сообщению в Discord."
+    text = re.sub(r"<@&(\d+)>", role_label, message.content) or fallback
+    body = message.clean_content or fallback
     author = message.author
     config = get_config(guild)
     names = {role_id: ROLES[key] for key, role_id in config["roles"].items() if key in REVIEWERS}
@@ -516,7 +523,13 @@ async def forward_announcement(message):
     image = await asyncio.to_thread(announcement_card, body, author.display_name, author.name, role_name, avatar)
     identity = d.utils.escape_markdown(f"{author.display_name} (@{author.name}) · {role_name}")
     header = f"**📢 Объявление White** · [Открыть в Discord]({message.jump_url})\nАвтор · {identity}"
-    parts = rules.split_text(body.splitlines(), limit=1500)
+    parts = []
+    while len(text) > 1500:
+        boundary = text.rfind("\n", 0, 1500) + 1
+        boundary = boundary or 1500
+        parts.append(text[:boundary])
+        text = text[boundary:]
+    parts.append(text)
     limit = asyncio.Semaphore(5)
 
     async def deliver(member):

@@ -74,7 +74,8 @@ def announcement_card(body, display_name, username, role_name, avatar_bytes=None
     for token, face in author_parts:
         while token and x + face.getlength(token) > right - 24:
             token = token[:-1] if face is font else ""
-        draw.text((x, 178), token, font=face, fill="#f3f4f6", anchor="ls")
+        color = "#ff9850" if token.startswith("🔥") else "#85dafa" if token.startswith("❄") else "#f3f4f6"
+        draw.text((x, 178), token, font=face, fill=color, anchor="ls")
         x += face.getlength(token)
     if small.getlength(details) > right - 169:
         while small.getlength(details + "…") > right - 169:
