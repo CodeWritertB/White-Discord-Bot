@@ -20,8 +20,12 @@ async def forward_announcement(message):
     if channel is None or channel.id != message.channel.id:
         return
 
+    mentions = set()
+
     def role_label(match):
         role = guild.get_role(int(match.group(1)))
+        if role:
+            mentions.add(f"@{role.name}")
         return "@" + d.utils.escape_markdown(role.name) if role else "@Удалённая роль"
 
     fallback = "Материалы прикреплены к сообщению в Discord."
@@ -37,7 +41,8 @@ async def forward_announcement(message):
     avatar = await avatar_bytes(author.display_avatar)
     if avatar is None and author.display_avatar != author.default_avatar:
         avatar = await avatar_bytes(author.default_avatar)
-    image = await asyncio.to_thread(announcement_card, body, author.display_name, author.name, role_name, avatar)
+    image = await asyncio.to_thread(announcement_card, body, author.display_name, author.name, role_name, avatar,
+                                    mentions=mentions)
     identity = d.utils.escape_markdown(f"{author.display_name} (@{author.name}) · {role_name}")
     header = f"**📢 Объявление White** · [Открыть в Discord]({message.jump_url})\nАвтор · {identity}"
     parts = []

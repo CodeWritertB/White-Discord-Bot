@@ -18,23 +18,41 @@ def paste_round(image, source, position, size, radius):
     image.paste(badge, position, mask)
 
 
-def announcement_card(body, display_name, username, role_name, avatar_bytes=None):
+def announcement_card(body, display_name, username, role_name, avatar_bytes=None, *, mentions=()):
     font = ImageFont.truetype(str(FONT), 26)
     emoji_font = ImageFont.truetype(str(ASSETS / "NotoEmoji.ttf"), 26)
     title = ImageFont.truetype(str(FONT), 38)
+    labels = sorted({label.replace("┃", "|") for label in mentions}, key=len, reverse=True)
+    mention_pattern = re.compile("(" + "|".join(map(re.escape, labels)) + ")") if labels else None
+    mention_parts = {
+        label: [(token, emoji_font if EMOJI.fullmatch(token) else font)
+                for token in re.split(f"({EMOJI.pattern})", label) if token]
+        for label in labels
+    }
+    mention_widths = {
+        label: 14 + sum(face.getlength(token) for token, face in parts)
+        for label, parts in mention_parts.items()
+    }
+
+    def token_width(token, face):
+        return mention_widths[token] if face is None else face.getlength(token)
+
     lines = []
     for paragraph in body.replace("┃", "|").split("\n"):
         line = []
         width = 0
-        offset = 0
-        for match in EMOJI.finditer(paragraph):
-            line.extend((char, font) for char in paragraph[offset:match.start()])
-            line.append((match.group(), emoji_font))
-            offset = match.end()
-        line.extend((char, font) for char in paragraph[offset:])
+        for segment in mention_pattern.split(paragraph) if mention_pattern else (paragraph,):
+            if segment in mention_parts:
+                line.append((segment, None))
+                continue
+            for token in re.split(f"({EMOJI.pattern})", segment):
+                if EMOJI.fullmatch(token):
+                    line.append((token, emoji_font))
+                else:
+                    line.extend((char, font) for char in token)
         wrapped = []
         for token, face in line:
-            length = face.getlength(token)
+            length = token_width(token, face)
             if width + length > 800:
                 lines.append(wrapped)
                 wrapped = []
@@ -52,7 +70,7 @@ def announcement_card(body, display_name, username, role_name, avatar_bytes=None
     content_width = max(
         82 + title.getlength(heading),
         121 + max(small.getlength(details), sum(face.getlength(token) for token, face in author_parts)),
-        max(sum(face.getlength(token) for token, face in line) for line in lines),
+        max(sum(token_width(token, face) for token, face in line) for line in lines),
     )
     card_width = min(920, 96 + ceil(content_width))
     right = card_width - 48
@@ -84,9 +102,19 @@ def announcement_card(body, display_name, username, role_name, avatar_bytes=None
     draw.text((145, 198), details, font=small, fill="#c7cbd2", anchor="lm")
     for index, line in enumerate(lines):
         x = 48
+        baseline = 277 + index * 38
         for token, face in line:
-            draw.text((x, 277 + index * 38), token, font=face, fill="#f3f4f6", anchor="ls")
-            x += face.getlength(token)
+            length = token_width(token, face)
+            if face is None:
+                draw.rounded_rectangle((x, baseline - 26, x + length, baseline + 6), radius=5, fill="#292e55")
+                offset = x + 7
+                for part, part_font in mention_parts[token]:
+                    color = "#ffad69" if part in ("📣", "📢") else "#b8c2ff"
+                    draw.text((offset, baseline), part, font=part_font, fill=color, anchor="ls")
+                    offset += part_font.getlength(part)
+            else:
+                draw.text((x, baseline), token, font=face, fill="#f3f4f6", anchor="ls")
+            x += length
     output = BytesIO()
     image.save(output, format="PNG")
     return output.getvalue()
