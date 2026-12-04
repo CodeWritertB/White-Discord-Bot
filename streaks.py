@@ -52,6 +52,8 @@ async def sync_member(member, today, active):
     row = state(member)
     last = date.fromisoformat(row["day"]) if row else None
     date_next, hot, cold = advance(last, row["hot"] if row else 0, row["cold"] if row else 0, today, active)
+    if not active and not hot and not cold:
+        cold = 1
     shown = member.nick or member.display_name
     if row and shown == row["applied_nick"] and row["base_nick"]:
         base = row["base_nick"]

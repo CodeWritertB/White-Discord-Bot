@@ -44,6 +44,10 @@ db.executescript("""
       locked INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY(guild,owner)
     );
+    CREATE TABLE IF NOT EXISTS resource_ledger (
+      id INTEGER PRIMARY KEY, guild TEXT NOT NULL, actor TEXT NOT NULL,
+      resource TEXT NOT NULL, amount INTEGER NOT NULL, note TEXT NOT NULL
+    );
 """)
 # Older room tables only have the owner and lock state.
 room_columns = {row["name"] for row in db.execute("PRAGMA table_info(rooms)")}
@@ -89,25 +93,27 @@ CATEGORIES = dict(gate="🔐 ВХОД", entry="📋 WHITE · НАБОР", squad=
                   staff="🛡️ WHITE · ШТАБ")
 CHANNELS = {
     "verify": ("верификация", "gate", False, ("unverified",), False),
-    "rules": ("правила", "entry", False, VERIFIED, False),
-    "info": ("о-клане", "entry", False, VERIFIED, False),
-    "apply": ("подать-заявку", "entry", False, VERIFIED, False),
-    "interview": ("Собеседование 1", "entry", True, VERIFIED, True),
-    **{f"interview{n}": (f"Собеседование {n}", "entry", True, VERIFIED, True) for n in range(2, 5)},
+    "rules": ("правила", "entry", False, ("guest",), False),
+    "info": ("о-клане", "entry", False, ("guest",), False),
+    "apply": ("подать-заявку", "entry", False, ("guest",), False),
+    "interview": ("Собеседование 1", "entry", True, ("guest", *REVIEWERS), True),
+    **{f"interview{n}": (f"Собеседование {n}", "entry", True, ("guest", *REVIEWERS), True) for n in range(2, 5)},
     "chat": ("общий", "squad", False, CLAN, True),
     "videos": ("видосы", "squad", False, CLAN, True),
+    "pictures": ("картинки", "squad", False, CLAN, True),
     "announcements": ("объявления", "squad", False, CLAN, False),
     "voice": ("Штаб White", "squad", True, CLAN, True),
     "lobby": ("Создать комнату", "squad", True, CLAN, True),
     "reviews": ("заявки", "staff", False, REVIEWERS, False),
     "adminChat": ("админ-чат", "staff", False, ("boss", "deputy", "coder"), True),
     "highVoice": ("Хай войс", "staff", True, HIGH_STAFF, True),
+    "resources": ("учёт-ресурсов", "staff", False, HIGH_STAFF, False),
     "logs": ("логи-сервера", "staff", False, ("boss", "deputy", "coder"), False),
     "adminLogs": ("админ-логи", "staff", False, ("boss", "deputy", "coder"), False),
 }
 CHANNEL_EMOJI = dict(verify="🔑", rules="📜", info="🤍", apply="📝", interview="🎙️",
                      interview2="🎙️", interview3="🎙️", interview4="🎙️", chat="💬", videos="🎬", adminChat="🔒", highVoice="🎙️", announcements="📢", voice="🎧", lobby="➕",
-                     reviews="📨", logs="📋", adminLogs="🛠️")
+                     reviews="📨", logs="📋", adminLogs="🛠️", pictures="🖼️", resources="📦")
 ROLE_EMOJI = dict(boss="👑", deputy="🛡️", coder="💻", smuggler="📦", business="💼",
                   accountant="📊", raider="💥", recruiter="📣", pvp="⚔️", pve="🌾",
                   member="🤍", trial="⏳", guest="👤", unverified="🔒", clan_ping="📣")

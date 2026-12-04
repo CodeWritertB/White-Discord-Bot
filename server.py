@@ -7,7 +7,7 @@ import rules
 from storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS, ROLES, VERIFIED, channel_name, db, get_config, has, lookup, role_name, save
 
 REASON = "White Bot · White"
-STYLE_VERSION = 19
+STYLE_VERSION = 20
 ROLE_ORDER_WARNING = (
     "Discord не разрешил выставить порядок ролей. Подними управляемую роль White Bot "
     "выше всех ролей клана в настройках сервера и повтори /setup."
@@ -87,7 +87,9 @@ def can_configure(member):
 
 
 PANEL_EMOJI = {"verify": "🔑", "apply": "📝", "tools:stats": "📊", "tools:promote": "⬆️", "tools:admin": "🛠️"}
+PANEL_EMOJI["tools:resources"] = "📦"
 PANELS = {
+    "resources": ("**📦 Учёт ресурсов и управление сбором**", "tools:resources", "Остатки и записи"),
     "adminLogs": ("**🛠️ Управление White**\nНастройки каналов, аудит и импорт правил.", "tools:admin", "Открыть управление"),
     "chat": ("**📊 Статистика White**\nУровень, XP, голосовая серия и рейтинг клана.", "tools:stats", "Статистика"),
     "reviews": ("**📨 Набор White**\nЗаявки рассматриваются кнопками под карточками.", "tools:promote", "Перевести пробника"),
@@ -136,7 +138,8 @@ def permissions(guild, config, key):
         result[role] = d.PermissionOverwrite(
             view_channel=True, read_message_history=True, use_application_commands=True,
             send_messages=can_write,
-            attach_files=True if key == "videos" else None, embed_links=True if key == "videos" else None,
+            attach_files=True if key in ("videos", "pictures") else None,
+            embed_links=True if key in ("videos", "pictures") else None,
             mention_everyone=(True if announces else None) if key == "announcements" else None,
             send_messages_in_threads=None if writable else False, create_public_threads=None if writable else False,
             create_private_threads=None if writable else False, connect=True if voice else None, speak=True if voice else None,
@@ -156,6 +159,9 @@ async def publish(guild, config, key, channel, *, repost=False):
     if key == "reviews":
         buttons.append(button("tools:invite", "Пригласить на сервер", emoji="🔗"))
         buttons.append(button("tools:refresh-apps", "Обновить карточки", emoji="🔄"))
+    if key == "resources":
+        buttons.append(button("tools:resource-add", "Записать приход или расход", emoji="📝"))
+        buttons.append(button("tools:move-hq", "Собрать текущий войс в штабе", emoji="🎧"))
     old = config["panels"].get(key)
     original = guild.get_channel(int(old["channel"])) if old else None
     message = None

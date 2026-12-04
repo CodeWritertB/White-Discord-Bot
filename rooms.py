@@ -68,11 +68,12 @@ def save_prefs(guild, owner, **changes):
           str(guild.id), str(owner.id), *(settings[key] for key in ("name", "user_limit", "locked", "hidden")))
 
 
-def room_permissions(guild, owner, locked, hidden, stream=None):
+def room_permissions(guild, owner, locked, hidden, stream=True):
+    stream = stream is not False
     result = {
         guild.default_role: d.PermissionOverwrite(view_channel=False, connect=False, stream=stream),
         guild.me: d.PermissionOverwrite(view_channel=True, connect=True, send_messages=True, read_message_history=True),
-        owner: d.PermissionOverwrite(view_channel=True, connect=True),
+        owner: d.PermissionOverwrite(view_channel=True, connect=True, stream=stream),
     }
     config = get_config(guild)
     for key in CLAN:
@@ -80,7 +81,7 @@ def room_permissions(guild, owner, locked, hidden, stream=None):
         if role:
             can_move = key in HIGH_STAFF
             result[role] = d.PermissionOverwrite(view_channel=can_move or not hidden, connect=can_move or not locked, speak=True,
-                                                use_voice_activation=True,
+                                                use_voice_activation=True, stream=stream,
                                                 send_messages=True, read_message_history=True)
     return result
 
@@ -109,7 +110,8 @@ async def panel(channel, owner):
                button("room:lock", "Вход", emoji="🔒"), button("room:hide", "Видимость", emoji="👁️"),
                button("room:transfer", "Передать комнату", emoji="🔁"),
                button("room:kick", "Кикнуть из комнаты", d.ButtonStyle.danger, emoji="🚪"),
-               button("room:video", "Выключить видео" if video_enabled else "Включить видео", emoji="📹")]
+               button("room:video", "Выключить видео" if video_enabled else "Включить видео", emoji="📹"),
+               button("tools:move-hq", "Собрать войс в штабе", emoji="🎧")]
     if room["panel"]:
         try:
             message = await channel.fetch_message(int(room["panel"]))
@@ -125,7 +127,8 @@ async def transfer(channel, old_owner_id, owner):
     overrides = channel.overwrites
     # Remove the previous owner even if Discord no longer resolves their member from cache.
     overrides = {target: overwrite for target, overwrite in overrides.items() if target.id != old_owner_id}
-    overrides[owner] = d.PermissionOverwrite(view_channel=True, connect=True)
+    overrides[owner] = d.PermissionOverwrite(
+        view_channel=True, connect=True, stream=channel.overwrites_for(channel.guild.default_role).stream is not False)
     await channel.edit(overwrites=overrides, reason=REASON)
     write("UPDATE rooms SET owner=? WHERE id=?", str(owner.id), str(channel.id))
     await panel(channel, owner)
@@ -263,10 +266,9 @@ async def room_action(inter, action):
             updated = await channel.edit(user_limit=int(value), reason=REASON)
             save_prefs(inter.guild, inter.author, user_limit=int(value))
         elif action == "video":
-            overwrite = channel.overwrites_for(inter.guild.default_role)
-            overwrite.stream = overwrite.stream is False
-            await channel.set_permissions(inter.guild.default_role, overwrite=overwrite, reason=REASON)
-            updated = await inter.guild.fetch_channel(channel.id)
+            stream = channel.overwrites_for(inter.guild.default_role).stream is False
+            updated = await channel.edit(overwrites=room_permissions(
+                inter.guild, inter.author, bool(room["locked"]), bool(room["hidden"]), stream), reason=REASON)
         elif action in ("lock", "hide"):
             locked = not room["locked"] if action == "lock" else bool(room["locked"])
             hidden = not room["hidden"] if action == "hide" else bool(room["hidden"])

@@ -104,7 +104,7 @@ async def wipe(guild, me, members, roles, channels, http, invoking_channel):
 
     with db:
         for table in ("settings", "applications", "xp", "activity", "xp_voice", "xp_chat",
-                      "voice_streaks", "rooms", "room_preferences"):
+                      "voice_streaks", "rooms", "room_preferences", "resource_ledger"):
             db.execute(f"DELETE FROM {table} WHERE guild=?", (str(guild.id),))
 
     member_result = await remove(kickable, kick)

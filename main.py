@@ -16,7 +16,7 @@ import server
 import streaks
 import wipe_server
 from recruitment import respond
-from storage import LEVELS, REVIEWERS, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, write
+from storage import HIGH_STAFF, LEVELS, REVIEWERS, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, write
 
 GUILD_ID = int(os.getenv("DISCORD_GUILD_ID") or 0)
 def missing_intents(intents, flags):
@@ -226,7 +226,65 @@ async def promote(inter, member):
     await server.log(inter.guild, "Перевод в основной состав", f"{inter.author.mention} · {member.mention}", True)
 
 
+async def staff_tools(inter, action):
+    guild = inter.guild
+    if inter.author.id != guild.owner_id and not has(inter.author, HIGH_STAFF):
+        return await respond(inter, "Действие доступно старшему составу.")
+    if action == "move-hq":
+        target = lookup(guild, "voice", "channels")
+        source = inter.author.voice.channel if inter.author.voice else None
+        if not isinstance(target, d.VoiceChannel) or source is None or source == target:
+            return await respond(inter, "Подключись к войсу, из которого нужно перенести людей в штаб.")
+        await inter.response.defer(ephemeral=True)
+        moved = failed = 0
+        for member in [*source.members]:
+            if member.bot or not target.permissions_for(member).connect or not member.voice or member.voice.channel != source:
+                continue
+            try:
+                await member.move_to(target, reason=f"Сбор в штабе от {inter.author.id}")
+            except d.HTTPException:
+                failed += 1
+                logging.warning("Не удалось перенести участника %s в штаб", member.id)
+            else:
+                moved += 1
+        return await inter.edit_original_response(content=f"🎧 Перенесено в {target.mention} · {moved}. Ошибок · {failed}.")
+    if action == "resource-add":
+        return await inter.response.send_modal(title="📦 Приход или расход", custom_id="bs:tools:resource-save",
+            components=[
+                d.ui.TextInput(label="Ресурс", custom_id="resource", placeholder="Деньги, кусты, порошок…", max_length=50),
+                d.ui.TextInput(label="Изменение остатка", custom_id="amount", placeholder="5000 или -5000", max_length=13),
+                d.ui.TextInput(label="Комментарий", custom_id="note", required=False, max_length=120),
+            ])
+    if action == "resource-save":
+        resource = " ".join(inter.text_values["resource"].casefold().split())
+        amount = inter.text_values["amount"].strip()
+        if not resource or not amount.lstrip("+-").isascii() or not amount.lstrip("+-").isdecimal():
+            return await respond(inter, "Укажи название ресурса и целое число, например 5000 или -5000.")
+        try:
+            delta = int(amount)
+        except ValueError:
+            return await respond(inter, "Укажи целое число с одним знаком.")
+        if not delta or abs(delta) >= 10**12:
+            return await respond(inter, "Укажи ненулевое изменение меньше триллиона по модулю.")
+        write("INSERT INTO resource_ledger(guild,actor,resource,amount,note) VALUES (?,?,?,?,?)",
+              str(guild.id), str(inter.author.id), resource, delta, inter.text_values.get("note", "").strip())
+        return await respond(inter, f"Записано: {d.utils.escape_markdown(resource)} · {delta:+,}.")
+    await inter.response.defer(ephemeral=True)
+    balances = db.execute("SELECT resource,SUM(amount) AS total FROM resource_ledger WHERE guild=? GROUP BY resource ORDER BY resource",
+                          (str(guild.id),)).fetchall()
+    recent = db.execute("SELECT actor,resource,amount,note FROM resource_ledger WHERE guild=? ORDER BY id DESC LIMIT 10",
+                        (str(guild.id),)).fetchall()
+    lines = [f"{d.utils.escape_markdown(row['resource'])} · {row['total']:,}" for row in balances]
+    if recent:
+        lines += ["", "**Последние операции**"]
+        lines += [d.utils.escape_markdown(f"{row['resource']} · {row['amount']:+,} · {row['note']}") + f" · <@{row['actor']}>"
+                  for row in recent]
+    await report(inter, "Склад White", lines or ["Записей пока нет."], "white-resources")
+
+
 async def tools_action(inter, action):
+    if action in ("resources", "resource-add", "resource-save", "move-hq"):
+        return await staff_tools(inter, action)
     if action == "admin":
         return await open_admin(inter)
     if action == "refresh-apps":
@@ -405,6 +463,8 @@ async def on_member_update(before, after):
         return
     activity.seed(after)
     if before.roles != after.roles:
+        if activity.enrolled(after) and not activity.enrolled(before):
+            await streaks.sync_member(after, streaks.today_msk(), activity.voice_eligible(after, after.voice))
         try:
             await server.sync_clan_ping(after)
         except d.HTTPException:
