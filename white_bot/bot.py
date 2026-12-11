@@ -11,6 +11,7 @@ from . import activity, recruitment, rooms, rules, server, streaks, wipe_server
 from .admin_panel import AdminPanel, status_embed
 from .announcements import forward_announcement
 from .log_format import configure_console, describe_error
+from .news import relay_news
 from .recruitment import respond
 from .storage import CLAN, HIGH_STAFF, LEVELS, REVIEWERS, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, write
 
@@ -505,7 +506,7 @@ async def on_message(message):
             )
         return
     if enabled(message.guild):
-        await asyncio.gather(activity.message_activity(message), forward_announcement(message))
+        await asyncio.gather(activity.message_activity(message), forward_announcement(message), relay_news(message))
 
 
 @bot.event
