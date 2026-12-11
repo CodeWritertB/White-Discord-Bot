@@ -111,12 +111,13 @@ CHANNELS = {
     "adminChat": ("админ-чат", "staff", False, ("boss", "deputy"), True),
     "highVoice": ("Хай войс", "staff", True, HIGH_STAFF, True),
     "resources": ("учёт-ресурсов", "staff", False, HIGH_STAFF, False),
+    "robRunNews": ("новости", "staff", False, HIGH_STAFF, False),
     "logs": ("логи-сервера", "staff", False, ("boss", "deputy"), False),
     "adminLogs": ("админ-логи", "staff", False, ("boss", "deputy"), False),
 }
 CHANNEL_EMOJI = dict(verify="🔑", rules="📜", info="🤍", apply="📝", interview="🎙️",
                      interview2="🎙️", interview3="🎙️", interview4="🎙️", chat="💬", videos="🎬", adminChat="🔒", highVoice="🎙️", announcements="📢", voice="🎧", lobby="➕",
-                     reviews="📨", logs="📋", adminLogs="🛠️", pictures="🖼️", resources="📦")
+                     reviews="📨", logs="📋", adminLogs="🛠️", pictures="🖼️", resources="📦", robRunNews="📰")
 ROLE_EMOJI = dict(boss="👑", deputy="🛡️", business="💼",
                   accountant="📊", raider="💥", recruiter="📣", pvp="⚔️", pve="🌾",
                   member="🤍", trial="⏳", guest="👤", unverified="🔒", clan_ping="📣")

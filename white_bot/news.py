@@ -24,11 +24,12 @@ async def translate(text, endpoint):
 
 
 async def relay_news(message):
-    source_id = os.getenv("ROB_RUN_NEWS_CHANNEL_ID", "").strip()
-    if str(message.channel.id) != source_id:
-        return
     snapshots = getattr(message, "message_snapshots", ())
     if not message.webhook_id and not snapshots:
+        return
+    source = lookup(message.guild, "robRunNews", "channels")
+    source_id = str(source.id) if source else os.getenv("ROB_RUN_NEWS_CHANNEL_ID", "").strip()
+    if str(message.channel.id) != source_id:
         return
     target = lookup(message.guild, "announcements", "channels")
     if target is None or target.id == message.channel.id:

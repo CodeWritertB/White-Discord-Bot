@@ -8,7 +8,7 @@ from .storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS,
 from .log_format import describe_error
 
 REASON = "White Bot · White"
-STYLE_VERSION = 23
+STYLE_VERSION = 24
 ROLE_ORDER_WARNING = (
     "Discord не разрешил выставить порядок ролей. Подними управляемую роль White Bot "
     "выше всех ролей клана в настройках сервера и повтори /setup."
