@@ -39,6 +39,7 @@ class RussianConsole(logging.Formatter):
         "Closing the event loop.": "Бот завершил работу.",
         "Command synchronization task has finished": "Синхронизация слэш-команд завершена.",
         "Task exception was never retrieved": "Необработанная ошибка фоновой задачи.",
+        "Got a request to RESUME the websocket.": "Discord запросил восстановление соединения.",
     }
 
     def format(self, record):
@@ -57,6 +58,10 @@ class RussianConsole(logging.Formatter):
             return self.messages[message]
         if "has sent the IDENTIFY payload" in message:
             return "Отправлен запрос на подключение к Discord."
+        if "has sent the RESUME payload" in message:
+            return "Отправлен запрос на восстановление соединения с Discord."
+        if "has successfully RESUMED session" in message:
+            return "Соединение с Discord успешно восстановлено."
         if "has connected to Gateway:" in message:
             return "Подключение к шлюзу Discord установлено."
         if match := re.search(r"We are being rate limited\. Retrying in ([\d.]+) seconds", message):

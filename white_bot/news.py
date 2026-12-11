@@ -66,3 +66,5 @@ async def relay_news(message):
             await target.send(chunk, allowed_mentions=d.AllowedMentions.none())
     except d.HTTPException:
         logging.exception("Не удалось опубликовать новость ROB RUN %s в объявлениях.", message.id)
+    else:
+        logging.info("Новость ROB RUN %s опубликована в канале объявлений %s.", message.id, target.id)
