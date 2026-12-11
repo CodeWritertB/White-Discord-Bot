@@ -2,6 +2,7 @@
 
 import logging
 import os
+from html import unescape
 
 import aiohttp
 import disnake as d
@@ -10,7 +11,42 @@ from .rules import split_text
 from .storage import lookup
 
 
+def translation_chunks(text):
+    while len(text.encode("utf-8")) > 500:
+        prefix = text.encode("utf-8")[:500].decode("utf-8", errors="ignore")
+        boundary = max(prefix.rfind("\n"), prefix.rfind(" "))
+        size = boundary + 1 if boundary >= len(prefix) // 2 else len(prefix)
+        yield text[:size]
+        text = text[size:]
+    if text:
+        yield text
+
+
+async def translate_free(text):
+    translated = []
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
+        for chunk in translation_chunks(text):
+            phrase = chunk.strip()
+            if not phrase:
+                translated.append(chunk)
+                continue
+            params = {"q": phrase, "langpair": "en|ru"}
+            if email := os.getenv("ROB_RUN_TRANSLATE_EMAIL", "").strip():
+                params["de"] = email
+            async with session.get("https://api.mymemory.translated.net/get", params=params) as response:
+                response.raise_for_status()
+                data = await response.json()
+            result = (data.get("responseData") or {}).get("translatedText")
+            if str(data.get("responseStatus")) != "200" or not isinstance(result, str) or not result.strip():
+                raise ValueError("MyMemory не вернул перевод.")
+            start = len(chunk) - len(chunk.lstrip())
+            translated.append(chunk[:start] + unescape(result.strip()) + chunk[len(chunk.rstrip()):])
+    return "".join(translated)
+
+
 async def translate(text, endpoint):
+    if not endpoint:
+        return await translate_free(text)
     payload = {"q": text, "source": "auto", "target": "ru", "format": "text"}
     if key := os.getenv("ROB_RUN_TRANSLATE_API_KEY"):
         payload["api_key"] = key
@@ -49,16 +85,12 @@ async def relay_news(message):
     header = "**📰 ROB RUN · Официальные новости**"
     if original:
         endpoint = os.getenv("ROB_RUN_TRANSLATE_URL", "").strip()
-        if endpoint:
-            try:
-                original = await translate(original, endpoint)
-                header += " · перевод на русский"
-            except (aiohttp.ClientError, TimeoutError, ValueError, AttributeError):
-                logging.warning("Не удалось перевести новость ROB RUN %s. Публикую оригинал.", message.id)
-                header += " · оригинал (перевод недоступен)"
-        else:
-            logging.warning("Для перевода новостей ROB RUN укажи ROB_RUN_TRANSLATE_URL.")
-            header += " · оригинал (перевод не настроен)"
+        try:
+            original = await translate(original, endpoint)
+            header += " · перевод на русский"
+        except (aiohttp.ClientError, TimeoutError, ValueError, AttributeError):
+            logging.warning("Не удалось перевести новость ROB RUN %s. Публикую оригинал.", message.id)
+            header += " · оригинал (перевод недоступен)"
     header += f"\n[Сообщение из ленты]({message.jump_url})"
     content = [header, original, *(f"<{url}>" for url in dict.fromkeys(links))]
     try:
