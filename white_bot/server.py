@@ -8,7 +8,7 @@ from .storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS,
 from .log_format import describe_error
 
 REASON = "White Bot · White"
-STYLE_VERSION = 24
+STYLE_VERSION = 25
 ROLE_ORDER_WARNING = (
     "Discord не разрешил выставить порядок ролей. Подними управляемую роль White Bot "
     "выше всех ролей клана в настройках сервера и повтори /setup."
@@ -138,6 +138,7 @@ def permissions(guild, config, key):
             send_messages_in_threads=None if writable else False, create_public_threads=None if writable else False,
             create_private_threads=None if writable else False, connect=True if voice else None, speak=True if voice else None,
             stream=True if key.startswith("interview") else None,
+            move_members=True if key in ("voice", "lobby", "highVoice") and name in HIGH_STAFF else None,
         )
     if key == "announcements":
         result[guild.default_role].send_messages = False
@@ -338,15 +339,17 @@ async def install(guild):
             expected = d.VoiceChannel if voice else d.TextChannel
             names = (name, original_name, name.replace("🤍", "🖤", 1), name.replace("Штаб White", "Штаб Black Squad"),
                      original_name.replace("Штаб White", "Штаб Black Squad"))
-            matches = [item for item in parent.channels
+            candidates = parent.channels
+            if key in ("rules", "info") and not any(item.name in names for item in candidates):
+                candidates = categories["entry"].channels
+            matches = [item for item in candidates
                        if isinstance(item, expected) and item.name in names
                        and str(item.id) not in config["channels"].values()]
             if len(matches) == 1:
                 channel = matches[0]
         overwrites = permissions(guild, config, key)
         if channel:
-            gate = parent if key == "verify" else None
-            placement = {"category": gate} if gate and channel.category_id != gate.id else {}
+            placement = {"category": parent} if key in ("verify", "rules", "info") and channel.category_id != parent.id else {}
             if channel.name != name or channel.overwrites != overwrites or placement:
                 await channel.edit(name=name, overwrites=overwrites, reason=REASON, **placement)
         else:

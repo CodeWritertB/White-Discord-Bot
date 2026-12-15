@@ -92,12 +92,12 @@ HIGH_STAFF = ("boss", "deputy", *POSTS)
 REVIEWERS = (*HIGH_STAFF, "recruiter")
 CLAN = ("trial", "member", *REVIEWERS)
 VERIFIED = ("guest", *CLAN)
-CATEGORIES = dict(gate="🔐 ВХОД", entry="📋 WHITE · НАБОР", squad="🤍 WHITE · КЛАН",
+CATEGORIES = dict(gate="🔐 ВХОД", info="📚 WHITE · ИНФОРМАЦИЯ", entry="📋 WHITE · НАБОР", squad="🤍 WHITE · КЛАН",
                   staff="🛡️ WHITE · ШТАБ")
 CHANNELS = {
     "verify": ("верификация", "gate", False, ("unverified",), False),
-    "rules": ("правила", "entry", False, ("guest",), False),
-    "info": ("о-клане", "entry", False, ("guest",), False),
+    "rules": ("правила", "info", False, VERIFIED, False),
+    "info": ("о-клане", "info", False, VERIFIED, False),
     "apply": ("подать-заявку", "entry", False, ("guest",), False),
     "interview": ("Собеседование 1", "entry", True, ("guest", *REVIEWERS), True),
     **{f"interview{n}": (f"Собеседование {n}", "entry", True, ("guest", *REVIEWERS), True) for n in range(2, 5)},

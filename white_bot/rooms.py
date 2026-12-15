@@ -81,7 +81,7 @@ def room_permissions(guild, owner, locked, hidden, stream=True):
         if role:
             can_move = key in HIGH_STAFF
             result[role] = d.PermissionOverwrite(view_channel=can_move or not hidden, connect=can_move or not locked, speak=True,
-                                                use_voice_activation=True, stream=stream,
+                                                use_voice_activation=True, stream=stream, move_members=True if can_move else None,
                                                 send_messages=True, read_message_history=True)
     return result
 
@@ -164,9 +164,10 @@ async def restore_staff_access(channel):
         if role is None:
             continue
         overwrite = channel.overwrites_for(role)
-        if overwrite.view_channel is False or overwrite.connect is False:
+        if overwrite.view_channel is not True or overwrite.connect is not True or overwrite.move_members is not True:
             overwrite.view_channel = True
             overwrite.connect = True
+            overwrite.move_members = True
             await channel.set_permissions(role, overwrite=overwrite, reason=REASON)
 
 
