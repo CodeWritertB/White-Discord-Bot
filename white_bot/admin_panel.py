@@ -1,17 +1,18 @@
 import disnake as d
 
 from .server import assign, button, can_configure
+from .emoji_theme import themed_buttons, themed_text
 from .storage import CHANNELS, CHANNEL_EMOJI, get_config, lookup
 
 
 # Adapted from Hunter Bot's status embed and per-setting channel selector.
 def status_embed(guild):
     config = get_config(guild)
-    embed = d.Embed(title="🛠️ Панель управления White", color=0xa98658)
+    embed = d.Embed(title=themed_text(guild, "🛠️ Панель управления White"), color=0xa98658)
     for key, (label, *_) in CHANNELS.items():
         channel = lookup(guild, key, "channels", config)
         value = channel.mention if channel else "Канал удалён" if key in config["channels"] else "Не назначен"
-        embed.add_field(name=f"{CHANNEL_EMOJI[key]} {label}", value=value, inline=True)
+        embed.add_field(name=themed_text(guild, f"{CHANNEL_EMOJI[key]} {label}"), value=value, inline=True)
     embed.set_footer(text="Выбери канал или действие")
     return embed
 
@@ -64,6 +65,7 @@ class AdminPanel(AdminView):
         self.add_item(button("tools:audit", "Аудит", emoji="🔎"))
         self.add_item(button("tools:rules", "Импорт правил", emoji="📜"))
         self.add_item(button("tools:inactive", "Неактив", emoji="🕒"))
+        themed_buttons(guild, self.children)
 
     def _select(self, key, lock):
         async def select(inter):

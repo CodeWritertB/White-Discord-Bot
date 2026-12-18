@@ -6,9 +6,10 @@ from . import rules
 
 from .storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS, ROLES, VERIFIED, channel_name, db, get_config, has, lookup, role_name, save
 from .log_format import describe_error
+from .emoji_theme import themed_buttons, themed_text
 
 REASON = "White Bot · White"
-STYLE_VERSION = 31
+STYLE_VERSION = 32
 ROLE_ORDER_WARNING = (
     "Discord не разрешил выставить порядок ролей. Подними управляемую роль White Bot "
     "выше всех ролей клана в настройках сервера и повтори /setup."
@@ -134,7 +135,7 @@ async def log(guild, title, description, staff=False):
     channel = lookup(guild, "adminLogs" if staff else "logs", "channels", config)
     if channel:
         try:
-            embed = d.Embed(title=f"{'🛠️' if staff else '📋'} {title}", description=description[:4096],
+            embed = d.Embed(title=themed_text(guild, f"{'🛠️' if staff else '📋'} {title}"), description=description[:4096],
                             color=0xa98658 if staff else 0x474e5b, timestamp=d.utils.utcnow())
             embed.set_footer(text="White · Действия администрации" if staff else "White · События сервера")
             await channel.send(embed=embed, allowed_mentions=d.AllowedMentions.none())
@@ -184,6 +185,8 @@ async def publish(guild, config, key, channel, *, repost=False, info_text=None):
         buttons.append(button("tools:refresh-apps", "Обновить карточки", emoji="🔄"))
     if key == "resources":
         buttons.append(button("tools:resource-add", "Записать приход или расход", emoji="📝"))
+    text = themed_text(guild, text)
+    themed_buttons(guild, buttons)
     old = config["panels"].get(key)
     original = guild.get_channel(int(old["channel"])) if old else None
     message = None

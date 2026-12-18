@@ -5,6 +5,7 @@ import aiohttp
 import disnake as d
 
 from .cards import room_card
+from .emoji_theme import themed_buttons, themed_text
 from .recruitment import respond
 from .server import REASON, button, log
 from .storage import CLAN, HIGH_STAFF, db, get_config, has, lookup, write
@@ -104,13 +105,14 @@ async def panel(channel, owner):
     png = await asyncio.to_thread(room_card, channel.guild.name, channel, owner, room["locked"], room["hidden"],
                                   server_icon, owner_avatar, video_enabled)
     file = d.File(png, "room.png")
-    embed = d.Embed(title="Управление временной комнатой", description=f"Владелец {owner.mention}", color=0xa98658)
+    embed = d.Embed(title=themed_text(channel.guild, "🎧 Управление временной комнатой"), description=f"Владелец {owner.mention}", color=0xa98658)
     embed.set_image(url="attachment://room.png")
     buttons = [button("room:name", "Название", emoji="✏️"), button("room:limit", "Лимит", emoji="👥"),
                button("room:lock", "Вход", emoji="🔒"), button("room:hide", "Видимость", emoji="👁️"),
                button("room:transfer", "Передать комнату", emoji="🔁"),
                button("room:kick", "Кикнуть из комнаты", d.ButtonStyle.danger, emoji="🚪"),
                button("room:video", "Выключить видео" if video_enabled else "Включить видео", emoji="📹")]
+    themed_buttons(channel.guild, buttons)
     if room["panel"]:
         try:
             message = await channel.fetch_message(int(room["panel"]))

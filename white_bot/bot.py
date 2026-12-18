@@ -12,8 +12,9 @@ from .admin_panel import AdminPanel, status_embed
 from .announcements import forward_announcement
 from .log_format import configure_console, describe_error
 from .news import relay_news
+from .emoji_theme import theme_signature, themed_text
 from .recruitment import respond
-from .storage import CLAN, HIGH_STAFF, LEVELS, POSTS, REVIEWERS, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, write
+from .storage import CLAN, HIGH_STAFF, LEVELS, POSTS, REVIEWERS, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, save, write
 
 GUILD_ID = int(os.getenv("DISCORD_GUILD_ID") or 0)
 def missing_intents(intents, flags):
@@ -259,7 +260,7 @@ async def staff_tools(inter, action):
                 logging.warning("Не удалось перенести участника %s в штаб", member.id)
             else:
                 moved += 1
-        return await inter.edit_original_response(content=f"🎧 Перенесено в {target.mention} · {moved}. Ошибок · {failed}.")
+        return await inter.edit_original_response(content=themed_text(guild, f"🎧 Перенесено в {target.mention} · {moved}. Ошибок · {failed}."))
     if action == "resource-add":
         return await inter.response.send_modal(title="📦 Приход или расход", custom_id="bs:tools:resource-save",
             components=[
@@ -731,7 +732,14 @@ async def on_ready():
         except d.HTTPException:
             logging.exception("Не удалось восстановить временные комнаты")
         async with config_lock:
-            await recruitment.restore(guild, bot.fetch_user)
+            signature = theme_signature(guild)
+            config = get_config(guild)
+            refresh_theme = config.get("emoji_theme_signature", []) != signature
+            _, _, failed = await recruitment.restore(guild, bot.fetch_user, refresh_theme=refresh_theme)
+            if refresh_theme and not failed:
+                config = get_config(guild)
+                config["emoji_theme_signature"] = signature
+                save(guild, config)
         already_started = count_voice.is_running()
         if not already_started:
             for member in guild.members:

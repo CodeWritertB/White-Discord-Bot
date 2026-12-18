@@ -6,6 +6,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .storage import FIELDS
+from .emoji_theme import EMOJI_NAMES
 
 ASSETS = Path(__file__).with_name("assets")
 FONT = ASSETS / "NotoSans-Regular.ttf"
@@ -193,7 +194,9 @@ def application_card(number, username, data, display_name=None, avatar_bytes=Non
                 label_x = x + tile_width / 2 + 34
                 icon_x = round(label_x - max(label_font.getlength(line) for line in labels) / 2 - 68)
             draw.rounded_rectangle((icon_x, y + 22, icon_x + 54, y + 76), radius=15, fill="#292720")
-            asset = ASSETS / "application-emoji" / f"{ord(emoji):x}.png"
+            asset = ASSETS / "white-emoji" / f"white_{EMOJI_NAMES.get(emoji, '')}.png"
+            if not asset.is_file():
+                asset = ASSETS / "application-emoji" / f"{ord(emoji):x}.png"
             with Image.open(asset) as icon:
                 badge = icon.convert("RGBA").resize((30, 30), Image.Resampling.LANCZOS)
                 image.paste(badge, (icon_x + 12, y + 34), badge)

@@ -8,6 +8,7 @@ import re
 import disnake as d
 
 from .cards import announcement_card
+from .emoji_theme import themed_text
 from .rooms import avatar_bytes
 from .storage import REVIEWERS, ROLES, get_config, lookup
 
@@ -44,7 +45,7 @@ async def forward_announcement(message):
     image = await asyncio.to_thread(announcement_card, body, author.display_name, author.name, role_name, avatar,
                                     mentions=mentions)
     identity = d.utils.escape_markdown(f"{author.display_name} (@{author.name}) · {role_name}")
-    header = f"**📢 Объявление White** · [Открыть в Discord]({message.jump_url})\nАвтор · {identity}"
+    header = themed_text(guild, "**📢 Объявление White**") + f" · [Открыть в Discord]({message.jump_url})\nАвтор · {identity}"
     parts = []
     while len(text) > 1500:
         boundary = text.rfind("\n", 0, 1500) + 1

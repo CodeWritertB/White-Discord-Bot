@@ -8,6 +8,7 @@ import aiohttp
 import disnake as d
 
 from .rules import split_text
+from .emoji_theme import themed_text
 from .storage import lookup
 
 
@@ -82,7 +83,7 @@ async def relay_news(message):
                 parts.extend((field.name, field.value))
             links.extend(url for url in (embed.url, embed.image.url, embed.thumbnail.url) if url)
     original = "\n\n".join(part for part in parts if part and part.strip())
-    header = "**📰 ROB RUN · Официальные новости**"
+    header = themed_text(message.guild, "**📰 ROB RUN · Официальные новости**")
     if original:
         endpoint = os.getenv("ROB_RUN_TRANSLATE_URL", "").strip()
         try:

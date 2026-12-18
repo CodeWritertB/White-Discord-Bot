@@ -8,6 +8,7 @@ import aiohttp
 import disnake as d
 
 from .cards import application_card
+from .emoji_theme import themed_buttons, themed_text
 from .server import REASON, button, log, publish
 from .storage import CLAN, FIELDS, REVIEWERS, db, get_config, has, lookup, write
 
@@ -42,7 +43,9 @@ def controls(app):
 
 
 async def respond(inter, text, *, buttons=()):
-    await inter.response.send_message(text, ephemeral=True, components=list(buttons))
+    guild = inter.guild
+    await inter.response.send_message(themed_text(guild, text), ephemeral=True,
+                                      components=themed_buttons(guild, list(buttons)))
 
 
 def form_input(key, draft):
@@ -157,7 +160,7 @@ async def onboarding(inter, action):
     try:
         png, filename = await profile_card(number, member, data)
         card = application_components(dict(id=number, applicant=str(member.id), status="open", reviewer=None),
-                                      filename, interactive=False)
+                                      filename, interactive=False, guild=guild)
         message = await channel.send(components=[card], file=d.File(png, filename))
     except Exception:
         write("DELETE FROM applications WHERE id=? AND status='publishing'", number)
@@ -170,7 +173,7 @@ async def onboarding(inter, action):
             await publish(guild, get_config(guild), "reviews", channel, repost=True)
         except d.HTTPException:
             logging.exception("Не удалось переместить панель набора в конец канала")
-    await inter.edit_original_response(content=f"✅ Заявка №{number} отправлена.")
+    await inter.edit_original_response(content=themed_text(guild, f"✅ Заявка №{number} отправлена."))
     await log(guild, "Новая заявка", f"№{number} · {member.mention}", True)
     await notify_reviewers(guild, member, number, message, config)
 
@@ -182,7 +185,7 @@ async def notify_reviewers(guild, candidate, number, message, config):
 
     async def send(member):
         try:
-            await member.send(text, allowed_mentions=d.AllowedMentions.none())
+            await member.send(themed_text(guild, text), allowed_mentions=d.AllowedMentions.none())
         except d.Forbidden:
             pass
         except d.HTTPException:
@@ -193,7 +196,7 @@ async def notify_reviewers(guild, candidate, number, message, config):
                            and (member.id == guild.owner_id or has(member, REVIEWERS, config))))
 
 
-CARD_VERSION = 6
+CARD_VERSION = 7
 
 
 def profile_filename(number, *, complete=True):
@@ -218,15 +221,15 @@ async def profile_card(number, member, data):
     return image, profile_filename(number) if avatar and asset == member.display_avatar else awaiting_avatar_filename(number)
 
 
-def application_components(app, filename=None, *, interactive=True):
+def application_components(app, filename=None, *, interactive=True, guild=None):
     text, buttons = controls(app)
     colors = {"open": 0xA855F7, "claimed": 0xFACC15, "accepting": 0xFACC15, "rejecting": 0xFACC15,
               "accepted": 0x22C55E, "rejected": 0xEF4444, "left": 0x64748B, "archived": 0x64748B}
-    children = [d.ui.TextDisplay(text)]
+    children = [d.ui.TextDisplay(themed_text(guild, text))]
     if filename:
         children.append(d.ui.MediaGallery(d.MediaGalleryItem(f"attachment://{filename}")))
     if interactive and buttons:
-        children.append(d.ui.ActionRow(*buttons))
+        children.append(d.ui.ActionRow(*themed_buttons(guild, buttons)))
     return d.ui.Container(*children, accent_colour=d.Color(colors[app["status"]]))
 
 
@@ -234,7 +237,7 @@ def card_layout(component):
     return (component.accent_colour,
             [child.content for child in component.children if child.type == d.ComponentType.text_display],
             [len(child.items) for child in component.children if child.type == d.ComponentType.media_gallery],
-            [(button.custom_id, button.label) for child in component.children if child.type == d.ComponentType.action_row
+            [(button.custom_id, button.label, str(button.emoji)) for child in component.children if child.type == d.ComponentType.action_row
              for button in child.children])
 
 
@@ -260,7 +263,7 @@ async def update_message(message, app, member=None):
             png.close()
         else:
             file = d.File(png, image_name)
-    card = application_components(app, image_name)
+    card = application_components(app, image_name, guild=message.guild)
     unchanged = (file is None and len(images) <= 1 and message.flags.is_components_v2 and len(message.components) == 1
                  and isinstance(message.components[0], d.Container)
                  and card_layout(message.components[0]) == card_layout(card))
@@ -291,8 +294,8 @@ async def invite_to_interview(inter, app, config, key):
         return await inter.edit_original_response(content="У кандидата нет доступа к «Собеседованию».")
     url = f"https://discord.com/channels/{guild.id}/{channel.id}"
     try:
-        await candidate.send(f"🎙️ White ждёт тебя на собеседовании по заявке №{app['id']}.\n"
-                             f"[Зайти в {channel.name}]({url})",
+        await candidate.send(themed_text(guild, f"🎙️ White ждёт тебя на собеседовании по заявке №{app['id']}.\n")
+                             + f"[Зайти в {channel.name}]({url})",
                              allowed_mentions=d.AllowedMentions.none())
     except d.Forbidden:
         return await inter.edit_original_response(content="Не удалось отправить приглашение: у кандидата закрыты ЛС.")
@@ -315,7 +318,8 @@ async def review(inter, action, number):
     if action == "voice-back":
         url = f"https://discord.com/channels/{guild.id}/{app['channel']}/{app['message']}"
         text, buttons = controls(app)
-        return await inter.response.edit_message(content=f"{text}\n[Открыть карточку заявки]({url})", components=buttons)
+        return await inter.response.edit_message(content=f"{themed_text(guild, text)}\n[Открыть карточку заявки]({url})",
+                                                 components=themed_buttons(guild, buttons))
     await inter.response.defer(with_message=True, ephemeral=True)
     if number in locks:
         return await inter.edit_original_response(content="Заявку уже обрабатывают.")
@@ -331,7 +335,7 @@ async def review(inter, action, number):
                 buttons = [button(f"review:{key}:{number}", f"Собеседование {i}", emoji="🎙️")
                            for i, key in enumerate(rooms, 1)]
                 buttons.append(button(f"review:voice-back:{number}", "Назад", d.ButtonStyle.secondary, emoji="↩️"))
-                return await inter.edit_original_response(content="Выбери войс для собеседования.", components=buttons)
+                return await inter.edit_original_response(content="Выбери войс для собеседования.", components=themed_buttons(guild, buttons))
             return await invite_to_interview(inter, app, config, rooms[action])
         if action == "claim":
             changed = write("UPDATE applications SET status='claimed',reviewer=? WHERE id=? AND status='open'", actor, number)
@@ -377,11 +381,11 @@ async def review(inter, action, number):
             locks.discard(number)
 
 
-async def restore(guild, fetch_user=None):
+async def restore(guild, fetch_user=None, *, refresh_theme=False):
     processed = missing = failed = 0
     for app in db.execute("""SELECT * FROM applications WHERE guild=?
-                          AND (status='publishing' OR (message IS NOT NULL AND card_version<>?))""",
-                          (str(guild.id), CARD_VERSION)).fetchall():
+                          AND (status='publishing' OR (message IS NOT NULL AND (card_version<>? OR ?)))""",
+                          (str(guild.id), CARD_VERSION, int(refresh_theme))).fetchall():
         channel = guild.get_channel(int(app["channel"] or 0))
         if not channel:
             missing += 1
@@ -397,7 +401,9 @@ async def restore(guild, fetch_user=None):
                              f"white-{number}-pending-v3.png", f"white-{number}-awaiting-avatar-v3.png",
                              f"white-{number}-discord-v4.png", f"white-{number}-pending-v4.png",
                              f"white-{number}-awaiting-avatar-v4.png", f"white-{number}-discord-v5.png",
-                             f"white-{number}-pending-v5.png", f"white-{number}-awaiting-avatar-v5.png"}
+                             f"white-{number}-pending-v5.png", f"white-{number}-awaiting-avatar-v5.png",
+                             f"white-{number}-discord-v6.png", f"white-{number}-pending-v6.png",
+                             f"white-{number}-awaiting-avatar-v6.png"}
                 filenames.update(f"black-squad-{number}-{suffix}.png"
                                  for suffix in ("profile", "discord", "pending", "awaiting-avatar"))
                 messages = [item async for item in channel.history(limit=50)

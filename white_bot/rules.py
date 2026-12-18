@@ -2,6 +2,7 @@
 import disnake as d
 
 from .storage import HIGH_STAFF, ROLES, get_config, lookup, save
+from .emoji_theme import themed_text
 
 LEGACY_GUILD = 1575305374763061248
 LEGACY_RULES_CHANNEL = 1575305952070991992
@@ -148,8 +149,8 @@ async def publish(guild, config, channel):
     texts = [*config.get("rules_text", []), RULEBOOK, plan]
     for index, text in enumerate(texts):
         title = "🏴 WHITE · План вайпа" if index == len(texts) - 1 else "📜 Правила White" if index == 0 else "📜 Правила · продолжение"
-        embed = d.Embed(title=title,
-                        description=text.replace("BLACK SQUAD", "WHITE").replace("Black Squad", "White"), color=0xa98658)
+        embed = d.Embed(title=themed_text(guild, title),
+                        description=themed_text(guild, text.replace("BLACK SQUAD", "WHITE").replace("Black Squad", "White"))[:4096], color=0xa98658)
         message = None
         if index < len(ids):
             try:
