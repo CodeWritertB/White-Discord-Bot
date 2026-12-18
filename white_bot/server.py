@@ -8,7 +8,7 @@ from .storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS,
 from .log_format import describe_error
 
 REASON = "White Bot · White"
-STYLE_VERSION = 29
+STYLE_VERSION = 30
 ROLE_ORDER_WARNING = (
     "Discord не разрешил выставить порядок ролей. Подними управляемую роль White Bot "
     "выше всех ролей клана в настройках сервера и повтори /setup."
@@ -29,7 +29,7 @@ LEGACY_POSTS = {"raider": "Рейдер", "accountant": "Бухгалтер", "b
 ROLE_ORDER = (
     "boss", "raider", "accountant", "business", "deputy", "recruiter",
     "star5", "star4", "star3", "star2", "star1", "member", "trial", "pvp", "pve",
-    "guest", "unverified", "clan_ping",
+    "booster", "temporary_booster", "guest", "unverified", "clan_ping",
 )
 
 
@@ -72,6 +72,18 @@ async def sync_clan_ping(member, config=None, role=None):
         await member.add_roles(role, reason=REASON)
     elif already and not in_clan:
         await member.remove_roles(role, reason=REASON)
+
+
+async def sync_temporary_booster(member, config=None):
+    config = get_config(member.guild) if config is None else config
+    role = lookup(member.guild, "temporary_booster", "roles", config)
+    if role is None:
+        return
+    active = member.premium_since is not None and not has(member, (*CLAN, "booster"), config)
+    if active and role not in member.roles:
+        await member.add_roles(role, reason="White · активный буст сервера")
+    elif not active and role in member.roles:
+        await member.remove_roles(role, reason="White · обновление статуса буста")
 
 
 def can_configure(member):
@@ -328,8 +340,9 @@ async def install(guild):
     for member in guild.members:
         try:
             await sync_clan_ping(member, config, configured["clan_ping"])
+            await sync_temporary_booster(member, config)
         except d.HTTPException:
-            logging.exception("Не удалось обновить тег клана участнику %s", member.id)
+            logging.exception("Не удалось обновить служебные роли участника %s", member.id)
     staff_channels = {}
     for key, (original_name, category, voice, _, _) in CHANNELS.items():
         name = channel_name(key)

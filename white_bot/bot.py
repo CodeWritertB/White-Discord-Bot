@@ -445,6 +445,7 @@ async def on_member_join(member):
     if not enabled(guild) or member.bot or not get_config(guild).get("ready"):
         return
     activity.record(member)
+    await server.sync_temporary_booster(member)
     role = lookup(guild, "unverified", "roles")
     if role:
         await member.add_roles(role, reason=server.REASON)
@@ -474,6 +475,11 @@ async def on_member_update(before, after):
     if not enabled(after.guild):
         return
     activity.seed(after)
+    if before.premium_since != after.premium_since or before.roles != after.roles:
+        try:
+            await server.sync_temporary_booster(after)
+        except d.HTTPException:
+            logging.exception("Не удалось обновить роль бустера участнику %s", after.id)
     if before.roles != after.roles:
         if activity.enrolled(after) and not activity.enrolled(before):
             await streaks.sync_member(after, streaks.today_msk(), activity.voice_eligible(after, after.voice))
@@ -729,6 +735,10 @@ async def on_ready():
         if not already_started:
             for member in guild.members:
                 activity.seed(member)
+                try:
+                    await server.sync_temporary_booster(member)
+                except d.HTTPException:
+                    logging.exception("Не удалось проверить буст участника %s", member.id)
                 if activity.enrolled(member):
                     try:
                         await activity.sync_stars(member)
