@@ -8,7 +8,7 @@ from .storage import CATEGORIES, CHANNELS, CLAN, HIGH_STAFF, POSTS, ROLE_COLORS,
 from .log_format import describe_error
 
 REASON = "White Bot · White"
-STYLE_VERSION = 30
+STYLE_VERSION = 31
 ROLE_ORDER_WARNING = (
     "Discord не разрешил выставить порядок ролей. Подними управляемую роль White Bot "
     "выше всех ролей клана в настройках сервера и повтори /setup."
@@ -84,6 +84,20 @@ async def sync_temporary_booster(member, config=None):
         await member.add_roles(role, reason="White · активный буст сервера")
     elif not active and role in member.roles:
         await member.remove_roles(role, reason="White · обновление статуса буста")
+
+
+async def sync_deputy(member, config=None, *, remove_if_unassigned=False):
+    if member.bot:
+        return
+    config = get_config(member.guild) if config is None else config
+    role = lookup(member.guild, "deputy", "roles", config)
+    if role is None:
+        return
+    assigned = has(member, POSTS, config)
+    if assigned and role not in member.roles:
+        await member.add_roles(role, reason="White · назначение на должность заместителя")
+    elif remove_if_unassigned and not assigned and role in member.roles:
+        await member.remove_roles(role, reason="White · освобождение от должности заместителя")
 
 
 def can_configure(member):
@@ -341,6 +355,7 @@ async def install(guild):
         try:
             await sync_clan_ping(member, config, configured["clan_ping"])
             await sync_temporary_booster(member, config)
+            await sync_deputy(member, config)
         except d.HTTPException:
             logging.exception("Не удалось обновить служебные роли участника %s", member.id)
     staff_channels = {}

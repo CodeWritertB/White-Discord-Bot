@@ -13,7 +13,7 @@ from .announcements import forward_announcement
 from .log_format import configure_console, describe_error
 from .news import relay_news
 from .recruitment import respond
-from .storage import CLAN, HIGH_STAFF, LEVELS, REVIEWERS, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, write
+from .storage import CLAN, HIGH_STAFF, LEVELS, POSTS, REVIEWERS, VOICE_XP_PER_MINUTE, db, get_config, has, lookup, write
 
 GUILD_ID = int(os.getenv("DISCORD_GUILD_ID") or 0)
 def missing_intents(intents, flags):
@@ -485,8 +485,9 @@ async def on_member_update(before, after):
             await streaks.sync_member(after, streaks.today_msk(), activity.voice_eligible(after, after.voice))
         try:
             await server.sync_clan_ping(after)
+            await server.sync_deputy(after, remove_if_unassigned=has(before, POSTS))
         except d.HTTPException:
-            logging.exception("Не удалось обновить тег клана участнику %s", after.id)
+            logging.exception("Не удалось обновить служебные роли участника %s", after.id)
     changes = []
     if before.nick != after.nick:
         changes.append(f"{before.display_name} → {after.display_name}")
@@ -737,6 +738,7 @@ async def on_ready():
                 activity.seed(member)
                 try:
                     await server.sync_temporary_booster(member)
+                    await server.sync_deputy(member)
                 except d.HTTPException:
                     logging.exception("Не удалось проверить буст участника %s", member.id)
                 if activity.enrolled(member):
