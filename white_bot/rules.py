@@ -1,7 +1,7 @@
 """Store the rules text before replacing its Discord channel."""
 import disnake as d
 
-from .storage import get_config, lookup, save
+from .storage import HIGH_STAFF, ROLES, get_config, lookup, save
 
 LEGACY_GUILD = 1575305374763061248
 LEGACY_RULES_CHANNEL = 1575305952070991992
@@ -32,19 +32,19 @@ RULEBOOK = """**01 · 🤝 Общение**
 WIPE_PLAN = """**09 · 🏴 План развития WHITE на вайпе**
 
 **👑 Ответственные**
-• **Борис — Босс.** Координирует развитие клана, сборы, распределение общих средств и контроль бизнесов.
-• **Ксюша (Shot) — Грувер** <@1449718182381359124>. Отвечает за PvE, кусты, фермы и производство на главной базе.
-Остальные должности хай-состава пока свободны.
+• {boss} — координация развития клана, сборов, распределения общих средств и контроля бизнесов.
+• {business} — PvE, кусты, фермы и производство на главной базе.
+{other_staff}
 
 **01 · 🚀 Старт вайпа**
 Каждый может приобрести стартовое жильё, экипировку и машину, необходимые для фарма. Приоритет общих накоплений — покупка клановой недвижимости и развитие главной базы. По возможности вкладываем свободные деньги в общую цель.
 
 **02 · 🏠 Главная база**
 Пропускаем покупку поселений первого и второго уровней за счёт клана. Копим сразу на поселение третьего уровня и размещаем там главный дом WHITE.
-Переселяем Ксюшу первой и обустраиваем территорию для производства, хранения и развития ферм.
+Переселяем {business} в первую очередь и обустраиваем территорию для производства, хранения и развития ферм.
 
 **03 · 🌾 PvE и производство**
-В течение всего вайпа найденные кусты отвозим Ксюше на главную базу. Она организует посадку, производство и работу ферм. Помогаем с доставкой необходимых ресурсов и сообщаем ей о находках.
+В течение всего вайпа найденные кусты отвозим {business} на главную базу. Посадку, производство и работу ферм организует {business}. Помогаем с доставкой необходимых ресурсов и сообщаем ответственным о находках.
 
 **04 · 💰 Продажи и контроль бизнесов**
 После обустройства главной базы организуем совместные выезды на продажу добычи, сбор ресурсов и бои за контроль бизнесов. Доход от общей деятельности направляем на развитие клана и снабжение состава.
@@ -53,10 +53,21 @@ WIPE_PLAN = """**09 · 🏴 План развития WHITE на вайпе**
 Из общих средств обеспечиваем участников полноценными комплектами экипировки: оружием, бронёй и необходимыми расходниками. По мере накопления покупаем транспорт и дома для соклановцев на территории третьего уровня.
 
 **06 · 🏘️ Расширение**
-Когда первое поселение обустроено и заселено, копим на дополнительную территорию, чтобы разместить весь состав WHITE. Дальнейшие покупки согласовываем с Боссом с учётом потребностей клана.
+Когда первое поселение обустроено и заселено, копим на дополнительную территорию, чтобы разместить весь состав WHITE. Дальнейшие покупки согласовываем с {boss} с учётом потребностей клана.
 
-**Общий приоритет:** стартовое снаряжение → общая база третьего уровня → фермы Ксюши → продажи и бизнесы → фуллы, машины и дома → расширение.
+**Общий приоритет:** стартовое снаряжение → общая база третьего уровня → фермы {business} → продажи и бизнесы → фуллы, машины и дома → расширение.
 Координаты базы, маршруты и время выездов обсуждаем внутри клана."""
+
+
+def wipe_plan(guild, config):
+    mentions = {}
+    for key in HIGH_STAFF:
+        role = lookup(guild, key, "roles", config)
+        members = sorted((member for member in role.members if not member.bot), key=lambda member: member.id) if role else []
+        holders = ", ".join(member.mention for member in members) or "свободна"
+        mentions[key] = f"{role.mention if role else ROLES[key]} ({holders})"
+    return WIPE_PLAN.format(boss=mentions["boss"], business=mentions["business"],
+                            other_staff="\n".join(f"• {mentions[key]}" for key in HIGH_STAFF if key not in ("boss", "business")))
 
 
 def sections(message):
@@ -133,9 +144,10 @@ async def publish(guild, config, channel):
     ids = list(tracked.get("messages", [])) if tracked.get("channel") == str(channel.id) else []
     tracked = {"channel": str(channel.id), "messages": ids}
     config["panels"]["rules_pages"] = tracked
-    texts = [*config.get("rules_text", []), RULEBOOK, WIPE_PLAN]
+    plan = wipe_plan(guild, config)
+    texts = [*config.get("rules_text", []), RULEBOOK, plan]
     for index, text in enumerate(texts):
-        title = "🏴 WHITE · План вайпа" if text == WIPE_PLAN else "📜 Правила White" if index == 0 else "📜 Правила · продолжение"
+        title = "🏴 WHITE · План вайпа" if index == len(texts) - 1 else "📜 Правила White" if index == 0 else "📜 Правила · продолжение"
         embed = d.Embed(title=title,
                         description=text.replace("BLACK SQUAD", "WHITE").replace("Black Squad", "White"), color=0xa98658)
         message = None
@@ -164,4 +176,5 @@ async def publish(guild, config, channel):
         except d.NotFound:
             pass
     del ids[len(texts):]
+    config["wipe_plan_text"] = plan
     save(guild, config)

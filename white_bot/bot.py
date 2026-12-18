@@ -683,6 +683,12 @@ async def refresh_clan_info():
             await server.publish(guild, config, "info", channel, info_text=text)
         except d.HTTPException:
             logging.exception("Не удалось обновить сведения о клане White")
+        rules_channel = lookup(guild, "rules", "channels", config)
+        if rules_channel and rules.wipe_plan(guild, config) != config.get("wipe_plan_text"):
+            try:
+                await rules.publish(guild, config, rules_channel)
+            except (d.HTTPException, ValueError):
+                logging.exception("Не удалось обновить ответственных в плане вайпа")
 
 
 @bot.event
